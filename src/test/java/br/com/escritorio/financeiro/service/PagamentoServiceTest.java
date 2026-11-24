@@ -649,6 +649,73 @@ class PagamentoServiceTest {
     }
 
     @Test
+    void novoPagamentoContinuaHonorarioJaQuitadoSemValorNovo() {
+        quandoResponsavelETipoExistem();
+        Cliente cliente = comId(new Cliente("Maria da Silva", HOJE), 7L);
+        cliente.setCpf(CPF_DIGITOS);
+        when(clienteRepository.findByCpf(CPF_DIGITOS)).thenReturn(Optional.of(cliente));
+        PagamentoAgendado origem = comId(new PagamentoAgendado(cliente, List.of(responsavel), tipo,
+                LocalDate.of(2026, 10, 2), new BigDecimal("2000.00"), "Caixa"), 10L);
+        origem.setValorHonorario(new BigDecimal("1800.00"));
+        origem.setSituacaoHonorario(SituacaoHonorarioPagamento.RECEBIDO);
+        when(pagamentoRepository.findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
+                7L, 2L)).thenReturn(List.of(origem));
+        PagamentoForm form = form("Maria da Silva", CPF, "2000.00");
+        form.setDataRecebimento(LocalDate.of(2026, 11, 2));
+
+        PagamentoAgendado filho = service.criar(form, true);
+
+        assertThat(filho.getHonorarioOrigem()).isSameAs(origem);
+        assertThat(filho.getValorHonorario()).isNull();
+        assertThat(filho.getValorHonorarioPago()).isNull();
+        assertThat(filho.getSituacaoHonorario()).isEqualTo(SituacaoHonorarioPagamento.RECEBIDO);
+        verify(auditoriaService).registrar(eq(AcaoAuditoria.CRIACAO), eq(PagamentoService.ENTIDADE), any(),
+                contains("continua honorário de 02/10/2026 (Recebido)"));
+    }
+
+    @Test
+    void continuacaoDeHonorarioQuitadoNaoAceitaValorPagoNesteCredito() {
+        quandoResponsavelETipoExistem();
+        Cliente cliente = comId(new Cliente("Maria da Silva", HOJE), 7L);
+        cliente.setCpf(CPF_DIGITOS);
+        when(clienteRepository.findByCpf(CPF_DIGITOS)).thenReturn(Optional.of(cliente));
+        PagamentoAgendado origem = comId(new PagamentoAgendado(cliente, List.of(responsavel), tipo,
+                LocalDate.of(2026, 10, 2), new BigDecimal("2000.00"), "Caixa"), 10L);
+        origem.setValorHonorario(new BigDecimal("1800.00"));
+        origem.setSituacaoHonorario(SituacaoHonorarioPagamento.RECEBIDO);
+        when(pagamentoRepository.findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
+                7L, 2L)).thenReturn(List.of(origem));
+        PagamentoForm form = form("Maria da Silva", CPF, "2000.00");
+        form.setValorPagoContinuacao(new BigDecimal("10.00"));
+
+        assertThatThrownBy(() -> service.criar(form, true))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("já foi quitado");
+        verify(pagamentoRepository, never()).save(any());
+    }
+
+    @Test
+    void candidatasContinuacaoPreferemAbertoESoEntaoRecebido() {
+        Cliente cliente = comId(new Cliente("Maria da Silva", HOJE), 7L);
+        PagamentoAgendado quitado = comId(new PagamentoAgendado(cliente, List.of(responsavel), tipo,
+                LocalDate.of(2026, 9, 2), new BigDecimal("2000.00"), "Caixa"), 10L);
+        quitado.setValorHonorario(new BigDecimal("900.00"));
+        quitado.setSituacaoHonorario(SituacaoHonorarioPagamento.RECEBIDO);
+        PagamentoAgendado aberto = comId(new PagamentoAgendado(cliente, List.of(responsavel), tipo,
+                LocalDate.of(2026, 10, 2), new BigDecimal("2000.00"), "Caixa"), 11L);
+        aberto.setValorHonorario(new BigDecimal("1200.00"));
+        aberto.setSituacaoHonorario(SituacaoHonorarioPagamento.PARCIAL);
+        when(pagamentoRepository.findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
+                7L, 2L)).thenReturn(List.of(quitado, aberto));
+
+        assertThat(service.candidatasContinuacao(7L, 2L, null)).containsExactly(aberto);
+
+        when(pagamentoRepository.findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
+                7L, 2L)).thenReturn(List.of(quitado));
+        assertThat(service.candidatasContinuacao(7L, 2L, null)).containsExactly(quitado);
+    }
+
+    @Test
     void naoExcluiOrigemComPagamentosQueContinuamOHonorario() {
         PagamentoAgendado pagamento = pagamentoSalvo();
         when(pagamentoRepository.findComDetalhesById(9L)).thenReturn(Optional.of(pagamento));

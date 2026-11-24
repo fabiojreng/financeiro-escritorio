@@ -232,6 +232,8 @@ public class PagamentoController {
         model.addAttribute("continuandoHonorario", continuando);
         model.addAttribute("origemNegociada", continuando && origens.stream()
                 .anyMatch(o -> o.negociado() && (origens.size() == 1 || o.id().equals(form.getHonorarioOrigemId()))));
+        model.addAttribute("origemQuitada", continuando && origens.stream()
+                .anyMatch(o -> o.quitado() && (origens.size() == 1 || o.id().equals(form.getHonorarioOrigemId()))));
         if (!form.isNovo()) {
             model.addAttribute("historico", auditoriaService.historico(PagamentoService.ENTIDADE, form.getId()));
             model.addAttribute("impedimentoExclusao",

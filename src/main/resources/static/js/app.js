@@ -963,7 +963,9 @@ document.querySelectorAll('[data-continuidade-honorario]').forEach(function (blo
     var camposNormais = bloco.querySelector('[data-campos-honorario]');
     var camposContinuacao = bloco.querySelector('[data-campos-continuacao]');
     var avisoNegociada = bloco.querySelector('[data-continuacao-negociada]');
+    var avisoQuitada = bloco.querySelector('[data-continuacao-quitada]');
     var origemNegociada = !!(avisoNegociada && !avisoNegociada.hidden);
+    var origemQuitada = !!(avisoQuitada && !avisoQuitada.hidden);
     var moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
     function formatar(valor) {
@@ -974,7 +976,8 @@ document.querySelectorAll('[data-continuidade-honorario]').forEach(function (blo
         return blocoContinuidade && !blocoContinuidade.hidden && campoNovo && !campoNovo.checked;
     }
 
-    // Continuando um honorário, a situação vem da dívida original; só se informa o que foi pago neste crédito.
+    // Continuando um honorário, a situação vem da dívida original; só se informa o que foi pago neste crédito
+    // quando ainda há saldo (origem não negociada e não quitada).
     function aplicarModo() {
         var continua = emContinuacao();
         if (camposNormais) {
@@ -985,8 +988,11 @@ document.querySelectorAll('[data-continuidade-honorario]').forEach(function (blo
             if (avisoNegociada) {
                 avisoNegociada.hidden = !origemNegociada;
             }
+            if (avisoQuitada) {
+                avisoQuitada.hidden = !origemQuitada;
+            }
             camposContinuacao.querySelectorAll('[data-continuacao-livre]')
-                .forEach(function (el) { el.hidden = origemNegociada; });
+                .forEach(function (el) { el.hidden = origemNegociada || origemQuitada; });
         }
     }
 
@@ -995,6 +1001,7 @@ document.querySelectorAll('[data-continuidade-honorario]').forEach(function (blo
             return;
         }
         origemNegociada = false;
+        origemQuitada = false;
         if (!origens.length) {
             blocoContinuidade.hidden = true;
             if (origemUnica) {
@@ -1017,15 +1024,25 @@ document.querySelectorAll('[data-continuidade-honorario]').forEach(function (blo
         }
         var unica = origens.length === 1 ? origens[0] : null;
         if (unica && texto) {
-            texto.innerHTML = 'Esta cliente tem <strong>' + formatar(unica.saldo) + '</strong> em aberto do '
-                + unica.tipoServico + ' de ' + unica.dataFormatada
-                + '. Este pagamento continua aquele honorário e fica com a mesma situação dele.';
+            if (unica.quitado) {
+                texto.innerHTML = 'Esta cliente já quitou o honorário do '
+                    + unica.tipoServico + ' de ' + unica.dataFormatada
+                    + '. Este pagamento continua aquele acordo (já recebido) só para o aviso na agenda e na planilha.';
+            } else {
+                texto.innerHTML = 'Esta cliente tem <strong>' + formatar(unica.saldo) + '</strong> em aberto do '
+                    + unica.tipoServico + ' de ' + unica.dataFormatada
+                    + '. Este pagamento continua aquele honorário e fica com a mesma situação dele.';
+            }
             if (origemUnica) {
                 origemUnica.value = unica.id;
             }
             origemNegociada = !!unica.negociado;
+            origemQuitada = !!unica.quitado;
         } else if (texto) {
-            texto.textContent = 'Esta cliente tem mais de um honorário em aberto neste benefício. Escolha qual continuar.';
+            var soQuitados = origens.every(function (o) { return o.quitado; });
+            texto.textContent = soQuitados
+                ? 'Esta cliente tem mais de um honorário já quitado neste benefício. Escolha qual continuar.'
+                : 'Esta cliente tem mais de um honorário em aberto neste benefício. Escolha qual continuar.';
         }
         aplicarModo();
     }

@@ -127,6 +127,7 @@ class HonorarioContinuidadeIntegracaoTest extends IntegracaoTest {
 
         LocalDate janeiro = dezembro.plusMonths(1);
         mvc.perform(novoPagamento("Maria Continuidade", CPF, janeiro, "2000,00")
+                        .param("honorarioNovo", "true")
                         .param("valorHonorario", "300,00")
                         .param("situacaoHonorario", "A_RECEBER"))
                 .andExpect(status().is3xxRedirection());
@@ -138,6 +139,75 @@ class HonorarioContinuidadeIntegracaoTest extends IntegracaoTest {
         HistoricoCliente historico = HistoricoCliente.de(origem.getCliente(), doCliente);
         assertThat(historico.totalHonorarios()).isEqualByComparingTo("2100.00");
         assertThat(historico.honorariosRecebidos()).isEqualByComparingTo("1800.00");
+    }
+
+    @Test
+    void pagamentoAposQuitarContinuaOHonorarioRecebidoSemValorNovo() throws Exception {
+        LocalDate outubro = hoje.withDayOfMonth(Math.min(2, hoje.lengthOfMonth()));
+        mvc.perform(novoPagamento("Lucia Quitado", "390.533.447-05", outubro, "2000,00")
+                        .param("valorHonorario", "1.800,00")
+                        .param("situacaoHonorario", "RECEBIDO"))
+                .andExpect(status().is3xxRedirection());
+        PagamentoAgendado origem = pagamentoDoCliente("Lucia Quitado");
+        assertThat(origem.getSituacaoHonorario()).isEqualTo(SituacaoHonorarioPagamento.RECEBIDO);
+
+        mvc.perform(get("/agenda-pagamentos/honorario-aberto")
+                        .param("clienteId", origem.getCliente().getId().toString())
+                        .param("tipoServicoId", tipo.getId().toString())
+                        .with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.origens[0].id").value(origem.getId().intValue()))
+                .andExpect(jsonPath("$.origens[0].quitado").value(true));
+
+        LocalDate novembro = outubro.plusMonths(1);
+        mvc.perform(novoPagamento("Lucia Quitado", "390.533.447-05", novembro, "2000,00"))
+                .andExpect(status().is3xxRedirection());
+        PagamentoAgendado aviso = pagamentoNoDia("Lucia Quitado", novembro);
+        assertThat(aviso.getHonorarioOrigem().getId()).isEqualTo(origem.getId());
+        assertThat(aviso.getValorHonorario()).isNull();
+        assertThat(aviso.getValorHonorarioPago()).isNull();
+        assertThat(aviso.getSituacaoHonorario()).isEqualTo(SituacaoHonorarioPagamento.RECEBIDO);
+
+        mvc.perform(get("/agenda-pagamentos").param("periodo", "DIA").param("data", novembro.toString())
+                        .with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsStringIgnoringCase("Recebido")));
+    }
+
+    @Test
+    void honorarioEmAbertoTemPrioridadeSobreOJaQuitado() throws Exception {
+        LocalDate outubro = hoje.withDayOfMonth(Math.min(2, hoje.lengthOfMonth()));
+        mvc.perform(novoPagamento("Paula Prioridade", "123.456.789-09", outubro, "2000,00")
+                        .param("valorHonorario", "900,00")
+                        .param("situacaoHonorario", "RECEBIDO"))
+                .andExpect(status().is3xxRedirection());
+        PagamentoAgendado quitado = pagamentoDoCliente("Paula Prioridade");
+
+        mvc.perform(novoPagamento("Paula Prioridade", "123.456.789-09", outubro.plusDays(5), "2000,00")
+                        .param("honorarioNovo", "true")
+                        .param("valorHonorario", "1.200,00")
+                        .param("situacaoHonorario", "PARCIAL")
+                        .param("valorHonorarioPago", "200,00"))
+                .andExpect(status().is3xxRedirection());
+        PagamentoAgendado aberto = pagamentosDoCliente("Paula Prioridade").stream()
+                .filter(p -> p.getSituacaoHonorario() == SituacaoHonorarioPagamento.PARCIAL)
+                .findFirst().orElseThrow();
+
+        mvc.perform(get("/agenda-pagamentos/honorario-aberto")
+                        .param("clienteId", quitado.getCliente().getId().toString())
+                        .param("tipoServicoId", tipo.getId().toString())
+                        .with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.origens.length()").value(1))
+                .andExpect(jsonPath("$.origens[0].id").value(aberto.getId().intValue()))
+                .andExpect(jsonPath("$.origens[0].quitado").value(false));
+
+        LocalDate novembro = outubro.plusMonths(1);
+        mvc.perform(novoPagamento("Paula Prioridade", "123.456.789-09", novembro, "2000,00"))
+                .andExpect(status().is3xxRedirection());
+        PagamentoAgendado filho = pagamentoNoDia("Paula Prioridade", novembro);
+        assertThat(filho.getHonorarioOrigem().getId()).isEqualTo(aberto.getId());
+        assertThat(filho.getSituacaoHonorario()).isEqualTo(SituacaoHonorarioPagamento.PARCIAL);
     }
 
     @Test

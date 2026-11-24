@@ -203,7 +203,7 @@ public class PagamentoService {
             pagamento.setSituacaoHonorario(origem.getSituacaoHonorario());
             if (incluirHonorario && !temNegociacaoAtiva(origem.getId())) {
                 pagamento.setValorHonorarioPago(
-                        pagoNaContinuacaoValidado(origem, null, form.getValorPagoContinuacao(), CAMPO_PAGO_CONTINUACAO));
+                        pagoNaContinuacaoSePermitido(origem, null, form.getValorPagoContinuacao()));
             }
         } else if (honorarioProprio) {
             pagamento.setValorHonorario(form.getValorHonorario());
@@ -289,8 +289,8 @@ public class PagamentoService {
             if (temNegociacaoAtiva(origem.getId())) {
                 aplicarPagoNaContinuacao(pagamento, null, alteracoes);
             } else if (incluirHonorario) {
-                aplicarPagoNaContinuacao(pagamento, pagoNaContinuacaoValidado(origem, id,
-                        form.getValorPagoContinuacao(), CAMPO_PAGO_CONTINUACAO), alteracoes);
+                aplicarPagoNaContinuacao(pagamento,
+                        pagoNaContinuacaoSePermitido(origem, id, form.getValorPagoContinuacao()), alteracoes);
             } else if (origemAnterior == null) {
                 aplicarPagoNaContinuacao(pagamento, null, alteracoes);
             }
@@ -598,32 +598,67 @@ public class PagamentoService {
         return escolherOrigem(cliente, pagamento.getTipoServico(), form, pagamento.getId());
     }
 
+    /**
+     * Honorários que um pagamento do cliente e benefício pode continuar. Prefere os em aberto; só se
+     * não houver nenhum, oferece os já Recebidos (para o aviso na agenda sem inventar valor).
+     */
+    @Transactional(readOnly = true)
+    public List<PagamentoAgendado> candidatasContinuacao(Long clienteId, Long tipoServicoId, Long excetoPagamentoId) {
+        if (clienteId == null || tipoServicoId == null) {
+            return List.of();
+        }
+        List<PagamentoAgendado> raizes = pagamentoRepository
+                .findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
+                        clienteId, tipoServicoId)
+                .stream()
+                .filter(p -> excetoPagamentoId == null || !p.getId().equals(excetoPagamentoId))
+                .toList();
+        List<PagamentoAgendado> abertos = raizes.stream()
+                .filter(p -> p.getSituacaoHonorario() != SituacaoHonorarioPagamento.RECEBIDO)
+                .toList();
+        if (!abertos.isEmpty()) {
+            return abertos;
+        }
+        return raizes.stream()
+                .filter(p -> p.getSituacaoHonorario() == SituacaoHonorarioPagamento.RECEBIDO)
+                .toList();
+    }
+
     private PagamentoAgendado escolherOrigem(Cliente cliente, TipoServico tipo, PagamentoForm form, Long pagamentoId) {
         if (form.isHonorarioNovo() || cliente.getId() == null) {
             return null;
         }
-        List<PagamentoAgendado> candidatas = pagamentoRepository
-                .findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
-                        cliente.getId(), tipo.getId())
-                .stream()
-                .filter(p -> pagamentoId == null || !p.getId().equals(pagamentoId))
-                .filter(p -> p.getSituacaoHonorario() != SituacaoHonorarioPagamento.RECEBIDO)
-                .toList();
+        List<PagamentoAgendado> candidatas = candidatasContinuacao(cliente.getId(), tipo.getId(), pagamentoId);
         if (form.getHonorarioOrigemId() != null) {
             return candidatas.stream()
                     .filter(p -> p.getId().equals(form.getHonorarioOrigemId()))
                     .findFirst()
                     .orElseThrow(() -> new RegraNegocioException("honorarioOrigemId",
-                            "Esse honorário não está em aberto para este cliente e benefício."));
+                            "Esse honorário não pode ser continuado para este cliente e benefício."));
         }
         if (candidatas.size() == 1) {
             return candidatas.getFirst();
         }
         if (candidatas.size() > 1) {
-            throw new RegraNegocioException("honorarioOrigemId",
-                    "Esta cliente tem mais de um honorário em aberto neste benefício. Escolha qual continuar.");
+            boolean soQuitados = candidatas.stream()
+                    .allMatch(p -> p.getSituacaoHonorario() == SituacaoHonorarioPagamento.RECEBIDO);
+            throw new RegraNegocioException("honorarioOrigemId", soQuitados
+                    ? "Esta cliente tem mais de um honorário já quitado neste benefício. Escolha qual continuar."
+                    : "Esta cliente tem mais de um honorário em aberto neste benefício. Escolha qual continuar.");
         }
         return null;
+    }
+
+    /** Honorário já quitado não aceita pagamento neste crédito: o saldo é zero. */
+    private BigDecimal pagoNaContinuacaoSePermitido(PagamentoAgendado origem, Long pagamentoId, BigDecimal valor) {
+        if (origem.getSituacaoHonorario() == SituacaoHonorarioPagamento.RECEBIDO) {
+            if (valor != null) {
+                throw new RegraNegocioException(CAMPO_PAGO_CONTINUACAO,
+                        "Este honorário já foi quitado. Não informe valor pago neste crédito.");
+            }
+            return null;
+        }
+        return pagoNaContinuacaoValidado(origem, pagamentoId, valor, CAMPO_PAGO_CONTINUACAO);
     }
 
     /** O valor pago num crédito que continua o honorário não pode passar do saldo em aberto. */
@@ -693,6 +728,15 @@ public class PagamentoService {
         List<PagamentoAgendado> filhos = pagamentoRepository
                 .findByHonorarioOrigemIdOrderByDataRecebimentoAscIdAsc(origem.getId());
         if (!temNegociacaoAtiva(origem.getId()) && (!filhos.isEmpty() || origem.getValorHonorario() != null)) {
+            // Recebido sem fatia guardada: créditos só de aviso (continuações sem valor pago) não
+            // podem zerar a quitação. Materializa o valor já pago na origem.
+            if (origem.getSituacaoHonorario() == SituacaoHonorarioPagamento.RECEBIDO
+                    && origem.getValorHonorarioPago() == null
+                    && origem.getValorHonorario() != null
+                    && !filhos.isEmpty()
+                    && CalculoHonorarios.pagoNasContinuacoes(filhos).signum() == 0) {
+                origem.setValorHonorarioPago(origem.getValorHonorario());
+            }
             BigDecimal recebido = CalculoHonorarios.recebidoDaOrigem(origem, filhos, BigDecimal.ZERO, false);
             SituacaoHonorarioPagamento calculada = CalculoHonorarios.situacao(origem.getValorHonorario(),
                     origem.getSituacaoHonorario(), false, null, recebido, false, !filhos.isEmpty());

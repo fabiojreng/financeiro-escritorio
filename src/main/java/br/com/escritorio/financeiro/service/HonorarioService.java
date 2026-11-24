@@ -131,30 +131,15 @@ public class HonorarioService {
     }
 
     /**
-     * Honorários em aberto que um pagamento do cliente e benefício pode continuar. Na edição, o
-     * honorário que o pagamento já continua aparece mesmo se já tiver sido quitado.
+     * Honorários que um pagamento do cliente e benefício pode continuar. Prefere os em aberto; só
+     * se não houver nenhum, oferece os já Recebidos. Na edição, o vínculo atual acompanha essa regra.
      */
     @Transactional(readOnly = true)
     public HonorarioAberto.Lista emAberto(Long clienteId, Long tipoServicoId, Long excetoPagamentoId) {
-        if (clienteId == null || tipoServicoId == null) {
-            return new HonorarioAberto.Lista(List.of());
-        }
-        Long origemAtual = excetoPagamentoId == null
-                ? null
-                : pagamentoRepository.findById(excetoPagamentoId)
-                .map(PagamentoAgendado::getHonorarioOrigem)
-                .map(PagamentoAgendado::getId)
-                .orElse(null);
-        List<HonorarioAberto> origens = pagamentoRepository
-                .findByClienteIdAndTipoServicoIdAndHonorarioOrigemIsNullAndValorHonorarioNotNullOrderByDataRecebimentoAscIdAsc(
-                        clienteId, tipoServicoId)
+        return new HonorarioAberto.Lista(pagamentoService.candidatasContinuacao(clienteId, tipoServicoId, excetoPagamentoId)
                 .stream()
-                .filter(p -> excetoPagamentoId == null || !p.getId().equals(excetoPagamentoId))
-                .filter(p -> p.getSituacaoHonorario() != SituacaoHonorarioPagamento.RECEBIDO
-                        || p.getId().equals(origemAtual))
                 .map(this::paraAberto)
-                .toList();
-        return new HonorarioAberto.Lista(origens);
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -415,10 +400,11 @@ public class HonorarioService {
         BigDecimal recebido = recebido(origem);
         NegociacaoHonorario ativa = negociacaoAtiva(origem.getId());
         BigDecimal devido = ativa != null ? ativa.getValorNegociado() : origem.getValorHonorario();
+        boolean quitado = origem.getSituacaoHonorario() == SituacaoHonorarioPagamento.RECEBIDO;
         return new HonorarioAberto(origem.getId(), origem.getDataRecebimento().toString(),
                 Textos.data(origem.getDataRecebimento()), origem.getTipoServico().getNome(),
                 ativa != null ? ativa.getValorOriginal() : origem.getValorHonorario(), recebido,
-                CalculoHonorarios.saldo(devido, recebido), ativa != null);
+                CalculoHonorarios.saldo(devido, recebido), ativa != null, quitado);
     }
 
     private List<AbatimentoHonorario> abatimentos(PagamentoAgendado origem, List<PagamentoAgendado> continuacoes) {
