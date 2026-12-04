@@ -1,6 +1,7 @@
 package br.com.escritorio.financeiro.web;
 
 import br.com.escritorio.financeiro.domain.CalculoHonorarios;
+import br.com.escritorio.financeiro.domain.Cliente;
 import br.com.escritorio.financeiro.domain.Cpf;
 import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.domain.SituacaoHonorarioPagamento;
@@ -16,8 +17,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.text.Collator;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static br.com.escritorio.financeiro.web.LeiauteImpressaoExcel.ALTURA_LINHA;
@@ -59,9 +63,10 @@ final class AgendaPagamentosExcel {
 
             LeiauteImpressaoExcel.escreverCabecalho(aba, CABECALHO, estilos.base.cabecalho);
 
-            int[] larguras = larguras(pagamentos, valores);
+            List<PagamentoAgendado> porCliente = porCliente(pagamentos);
+            int[] larguras = larguras(porCliente, valores);
             int linha = LINHA_CABECALHO + 1;
-            for (PagamentoAgendado pagamento : pagamentos) {
+            for (PagamentoAgendado pagamento : porCliente) {
                 Row row = aba.createRow(linha++);
                 String honorario = situacaoHonorario(pagamento, valores);
                 int linhasTexto = Math.max(honorario.split("\n").length,
@@ -101,6 +106,29 @@ final class AgendaPagamentosExcel {
         } catch (IOException e) {
             throw new UncheckedIOException("Não foi possível gerar a agenda de pagamentos.", e);
         }
+    }
+
+    /**
+     * Pagamentos do mesmo cliente juntos, do mais antigo ao mais novo, para a impressão acompanhar
+     * o histórico. Pessoas diferentes com o mesmo nome não se misturam. A lista na tela continua por dia.
+     */
+    static List<PagamentoAgendado> porCliente(List<PagamentoAgendado> pagamentos) {
+        Collator nomes = Collator.getInstance(Locale.of("pt", "BR"));
+        nomes.setStrength(Collator.PRIMARY);
+        return pagamentos.stream()
+                .sorted(Comparator
+                        .comparing((PagamentoAgendado p) -> p.getCliente().getNome(), nomes)
+                        .thenComparing(p -> p.getCliente().getId(), Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparingInt(p -> semId(p.getCliente()))
+                        .thenComparing(PagamentoAgendado::getDataRecebimento,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(PagamentoAgendado::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    /** Cliente ainda sem id (só em teste) fica no próprio grupo, sem se juntar a outro homônimo. */
+    private static int semId(Cliente cliente) {
+        return cliente.getId() == null ? System.identityHashCode(cliente) : 0;
     }
 
     /** Largura de cada coluna pelo maior conteúdo, limitada à máxima, mas nunca menor que o cabeçalho. */

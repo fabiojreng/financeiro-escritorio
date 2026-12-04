@@ -50,12 +50,12 @@ class AgendaPagamentosExcelTest {
             assertThat(cabecalho).containsExactlyElementsOf(AgendaPagamentosExcel.CABECALHO);
 
             XSSFRow primeira = aba.getRow(1);
-            assertThat(primeira.getCell(0).getStringCellValue()).isEqualTo("MARIA SILVA");
-            assertThat(primeira.getCell(1).getStringCellValue()).isEqualTo("111.444.777-35");
+            assertThat(primeira.getCell(0).getStringCellValue()).isEqualTo("JOSÉ SANTOS");
+            assertThat(primeira.getCell(1).getStringCellValue()).isEqualTo("390.533.447-05");
             assertThat(primeira.getCell(3).getLocalDateTimeCellValue().toLocalDate())
-                    .isEqualTo(LocalDate.of(2026, 10, 16));
+                    .isEqualTo(LocalDate.of(2026, 10, 17));
             assertThat(primeira.getCell(3).getCellStyle().getDataFormatString()).isEqualTo("dd/mm/yyyy");
-            assertThat(primeira.getCell(5).getNumericCellValue()).isEqualTo(1500.00);
+            assertThat(primeira.getCell(5).getNumericCellValue()).isEqualTo(800.50);
             assertThat(primeira.getCell(5).getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
             assertThat(cabecalho).doesNotContain("RECEBEU?");
             assertThat(cabecalho.get(7)).isEqualTo("OBSERVAÇÕES");
@@ -134,13 +134,13 @@ class AgendaPagamentosExcelTest {
             int coluna = AgendaPagamentosExcel.CABECALHO.indexOf("HONORÁRIO");
             assertThat(coluna).isEqualTo(AgendaPagamentosExcel.CABECALHO.indexOf("OBSERVAÇÕES") + 1);
 
-            assertThat(textoEFundo(aba.getRow(1), coluna)).containsExactly("Recebido", "C6EFCE");
+            assertThat(aba.getRow(1).getCell(0).getStringCellValue()).isEqualTo("ANA SOUZA");
+            assertThat(textoEFundo(aba.getRow(1), coluna)).containsExactly("Em atraso", "FFC7CE");
             assertThat(textoEFundo(aba.getRow(2), coluna)).containsExactly("A receber", "FFEB9C");
-            assertThat(textoEFundo(aba.getRow(3), coluna)).containsExactly("Em atraso", "FFC7CE");
-            assertThat(textoEFundo(aba.getRow(4), coluna))
+            assertThat(textoEFundo(aba.getRow(3), coluna))
                     .containsExactly(AgendaPagamentosExcel.SEM_HONORARIO, "EDEDED");
-
-            assertThat(aba.getRow(4).getCell(2).getStringCellValue()).isEqualTo("Ana Responsável, Bruno Lima");
+            assertThat(aba.getRow(3).getCell(2).getStringCellValue()).isEqualTo("Ana Responsável, Bruno Lima");
+            assertThat(textoEFundo(aba.getRow(4), coluna)).containsExactly("Recebido", "C6EFCE");
         }
     }
 
@@ -158,18 +158,20 @@ class AgendaPagamentosExcelTest {
         try (XSSFWorkbook planilha = ler(AgendaPagamentosExcel.gerar("Outubro de 2026",
                 List.of(quitado, aReceber), Map.of()))) {
             XSSFSheet aba = planilha.getSheet(AgendaPagamentosExcel.ABA);
+            assertThat(aba.getRow(1).getCell(0).getStringCellValue()).isEqualTo("JOSÉ SANTOS");
+            assertThat(aba.getRow(2).getCell(0).getStringCellValue()).isEqualTo("MARIA SILVA");
             int honorario = AgendaPagamentosExcel.CABECALHO.indexOf("HONORÁRIO");
             for (int coluna = 0; coluna < AgendaPagamentosExcel.CABECALHO.size(); coluna++) {
-                XSSFColor fundo = aba.getRow(1).getCell(coluna).getCellStyle().getFillForegroundColorColor();
+                XSSFColor fundo = aba.getRow(2).getCell(coluna).getCellStyle().getFillForegroundColorColor();
                 assertThat(fundo).as("coluna %d de quem pagou", coluna).isNotNull();
                 assertThat(HexFormat.of().withUpperCase().formatHex(fundo.getRGB())).isEqualTo("C6EFCE");
                 if (coluna != honorario) {
-                    assertThat(aba.getRow(2).getCell(coluna).getCellStyle().getFillForegroundColorColor())
+                    assertThat(aba.getRow(1).getCell(coluna).getCellStyle().getFillForegroundColorColor())
                             .as("coluna %d de quem não pagou", coluna).isNull();
                 }
             }
-            assertThat(aba.getRow(1).getCell(5).getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
-            assertThat(aba.getRow(1).getCell(3).getCellStyle().getDataFormatString()).isEqualTo("dd/mm/yyyy");
+            assertThat(aba.getRow(2).getCell(5).getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
+            assertThat(aba.getRow(2).getCell(3).getCellStyle().getDataFormatString()).isEqualTo("dd/mm/yyyy");
         }
     }
 
@@ -219,6 +221,30 @@ class AgendaPagamentosExcelTest {
     }
 
     @Test
+    void agrupaOsPagamentosDoMesmoClientePelaDataMesmoComDatasCruzadas() throws IOException {
+        Cliente maria = new Cliente("Maria Silva", LocalDate.of(2026, 10, 1));
+        maria.setCpf("11144477735");
+        PagamentoAgendado recente = pagamento(maria, LocalDate.of(2026, 10, 20), "900.00");
+        PagamentoAgendado jose = pagamento("José Santos", "39053344705", LocalDate.of(2026, 10, 15),
+                "800.00", StatusPagamento.AGENDADO);
+        PagamentoAgendado antigo = pagamento(maria, LocalDate.of(2026, 10, 10), "1500.00");
+
+        try (XSSFWorkbook planilha = ler(AgendaPagamentosExcel.gerar("Outubro de 2026",
+                List.of(recente, jose, antigo), Map.of()))) {
+            XSSFSheet aba = planilha.getSheet(AgendaPagamentosExcel.ABA);
+            assertThat(nomes(aba)).containsExactly("JOSÉ SANTOS", "MARIA SILVA", "MARIA SILVA");
+            assertThat(aba.getRow(1).getCell(3).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(LocalDate.of(2026, 10, 15));
+            assertThat(aba.getRow(2).getCell(3).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(LocalDate.of(2026, 10, 10));
+            assertThat(aba.getRow(3).getCell(3).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(LocalDate.of(2026, 10, 20));
+            assertThat(aba.getRow(2).getCell(0).getStringCellValue())
+                    .isEqualTo(aba.getRow(3).getCell(0).getStringCellValue());
+        }
+    }
+
+    @Test
     void semPagamentosGeraCabecalhoETotalZerado() throws IOException {
         try (XSSFWorkbook planilha = ler(AgendaPagamentosExcel.gerar("Outubro de 2026", List.of(), Map.of()))) {
             XSSFSheet aba = planilha.getSheet(AgendaPagamentosExcel.ABA);
@@ -228,6 +254,20 @@ class AgendaPagamentosExcelTest {
             assertThat(aba.getTables()).isEmpty();
             assertThat(aba.getPrintSetup().getLandscape()).isTrue();
         }
+    }
+
+    private static PagamentoAgendado pagamento(Cliente cliente, LocalDate data, String valor) {
+        Responsavel responsavel = new Responsavel("Ana Responsável", null);
+        TipoServico tipo = new TipoServico("Salário-maternidade", null);
+        return new PagamentoAgendado(cliente, List.of(responsavel), tipo, data,
+                new BigDecimal(valor), "Caixa Econômica Federal");
+    }
+
+    private static List<String> nomes(XSSFSheet aba) {
+        return List.of(
+                aba.getRow(1).getCell(0).getStringCellValue(),
+                aba.getRow(2).getCell(0).getStringCellValue(),
+                aba.getRow(3).getCell(0).getStringCellValue());
     }
 
     private static PagamentoAgendado pagamento(String nome, String cpf, LocalDate data, String valor,
