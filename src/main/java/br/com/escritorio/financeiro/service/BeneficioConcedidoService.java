@@ -8,6 +8,8 @@ import br.com.escritorio.financeiro.domain.Responsavel;
 import br.com.escritorio.financeiro.domain.TipoServico;
 import br.com.escritorio.financeiro.dto.BeneficioConcedidoForm;
 import br.com.escritorio.financeiro.dto.FiltroBeneficiosConcedidos;
+import br.com.escritorio.financeiro.dto.FiltroPagamentoConcedido;
+import br.com.escritorio.financeiro.dto.ResumoBeneficiosConcedidos;
 import br.com.escritorio.financeiro.repository.BeneficioConcedidoRepository;
 import br.com.escritorio.financeiro.repository.PagamentoAgendadoRepository;
 import org.springframework.stereotype.Service;
@@ -19,8 +21,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /** Benefícios já concedidos, lançados mês a mês, separados da agenda de pagamentos. */
 @Service
@@ -60,38 +60,55 @@ public class BeneficioConcedidoService {
 
     @Transactional(readOnly = true)
     public BeneficioConcedido buscar(Long id) {
-        return beneficioRepository.findComDetalhesById(id)
+        BeneficioConcedido beneficio = beneficioRepository.findComDetalhesById(id)
                 .orElseThrow(() -> new RegistroNaoEncontradoException("Benefício concedido não encontrado."));
+        marcarPagamentos(List.of(beneficio));
+        return beneficio;
     }
 
     @Transactional(readOnly = true)
-    public List<BeneficioConcedido> pesquisar(FiltroBeneficiosConcedidos filtro) {
+    public ResumoBeneficiosConcedidos pesquisar(FiltroBeneficiosConcedidos filtro) {
         String termo = filtro.getBusca() == null ? "" : filtro.getBusca().trim();
         String digitos = termo.replaceAll("[\\s.\\-]", "");
         String padraoCpf = digitos.matches("\\d{" + DIGITOS_MINIMOS_BUSCA_CPF + ",11}") ? "%" + digitos + "%" : "";
         List<BeneficioConcedido> beneficios = beneficioRepository.pesquisar(filtro.getMes().atDay(1),
-                Textos.padraoBusca(termo), padraoCpf, filtro.getTipoServicoId(), filtro.getResponsavelId(),
-                filtro.getPagamento().getConsulta());
+                Textos.padraoBusca(termo), padraoCpf, filtro.getTipoServicoId(), filtro.getResponsavelId());
         marcarPagamentos(beneficios);
-        return beneficios;
+        int semPagamento = 0;
+        int naAgenda = 0;
+        int recebeu = 0;
+        for (BeneficioConcedido beneficio : beneficios) {
+            if (beneficio.isRecebeu()) {
+                recebeu++;
+            } else if (beneficio.isNaAgenda()) {
+                naAgenda++;
+            } else {
+                semPagamento++;
+            }
+        }
+        if (filtro.getPagamento() != FiltroPagamentoConcedido.TODOS) {
+            beneficios = beneficios.stream().filter(filtro.getPagamento()::aceita).toList();
+        }
+        return new ResumoBeneficiosConcedidos(beneficios, semPagamento, naAgenda, recebeu);
     }
 
+    /**
+     * A primeira parcela usa as outras concessões do mesmo cliente e benefício: a mais antiga fica
+     * com o pagamento mais antigo, e a do mês só aparece quando ainda sobra parcela para ela.
+     */
     private void marcarPagamentos(List<BeneficioConcedido> beneficios) {
         if (beneficios.isEmpty()) {
             return;
         }
         List<Long> clientes = beneficios.stream().map(b -> b.getCliente().getId()).distinct().toList();
         List<Long> tipos = beneficios.stream().map(b -> b.getTipoServico().getId()).distinct().toList();
-        Set<ParClienteTipo> comPagamento = pagamentoRepository.paresComPagamento(clientes, tipos).stream()
-                .map(linha -> new ParClienteTipo((Long) linha[0], (Long) linha[1]))
-                .collect(Collectors.toSet());
-        for (BeneficioConcedido beneficio : beneficios) {
-            beneficio.setComPagamento(comPagamento.contains(
-                    new ParClienteTipo(beneficio.getCliente().getId(), beneficio.getTipoServico().getId())));
-        }
-    }
-
-    private record ParClienteTipo(Long clienteId, Long tipoServicoId) {
+        List<BeneficioConcedido> concessoes = beneficioRepository.dosClientesETipos(clientes, tipos);
+        LocalDate desde = concessoes.stream()
+                .map(BeneficioConcedido::getCompetencia)
+                .min(LocalDate::compareTo)
+                .orElseThrow();
+        AncoraPrimeiraParcela.distribuir(concessoes,
+                pagamentoRepository.candidatosAPrimeiraParcela(clientes, tipos, desde));
     }
 
     @Transactional(readOnly = true)

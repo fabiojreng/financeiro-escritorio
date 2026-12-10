@@ -2,7 +2,9 @@ package br.com.escritorio.financeiro.web;
 
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
+import br.com.escritorio.financeiro.domain.PrimeiraParcela;
 import br.com.escritorio.financeiro.domain.Responsavel;
+import br.com.escritorio.financeiro.domain.StatusPagamento;
 import br.com.escritorio.financeiro.domain.TipoServico;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.PrintSetup;
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -33,7 +36,7 @@ class BeneficiosConcedidosExcelTest {
     @Test
     void geraTabelaComImpressaoEmPaisagemNoMesmoLeiauteDasOutrasPlanilhas() throws IOException {
         BeneficioConcedido comCpf = beneficio("Maria Silva", "11144477735", maternidade, ana);
-        comCpf.setComPagamento(true);
+        comCpf.setPrimeiraParcela(parcela(1L, 10, StatusPagamento.RECEBIDO));
         BeneficioConcedido semCpf = beneficio("José Santos", null, bpc, new Responsavel("Bruno Lima", null));
 
         try (XSSFWorkbook planilha = ler(BeneficiosConcedidosExcel.gerar("Novembro de 2026",
@@ -50,7 +53,8 @@ class BeneficiosConcedidosExcelTest {
             assertThat(primeira.getCell(1).getStringCellValue()).isEqualTo("111.444.777-35");
             assertThat(primeira.getCell(2).getStringCellValue()).isEqualTo("Salário-maternidade");
             assertThat(primeira.getCell(3).getStringCellValue()).isEqualTo("Ana Souza");
-            assertThat(primeira.getCell(4).getStringCellValue()).isEqualTo(BeneficiosConcedidosExcel.COM_PAGAMENTO);
+            assertThat(primeira.getCell(4).getStringCellValue())
+                    .isEqualTo(BeneficiosConcedidosExcel.recebeuEm(mes.atDay(10)));
 
             XSSFRow segunda = aba.getRow(2);
             assertThat(segunda.getCell(0).getStringCellValue()).isEqualTo("JOSÉ SANTOS");
@@ -76,20 +80,25 @@ class BeneficiosConcedidosExcelTest {
     }
 
     @Test
-    void linhaDeQuemJaTemPagamentoFicaVerdeEAsDemaisSemCor() throws IOException {
-        BeneficioConcedido comPagamento = beneficio("Maria Silva", "11144477735", maternidade, ana);
-        comPagamento.setComPagamento(true);
-        BeneficioConcedido semPagamento = beneficio("José Santos", null, bpc, ana);
+    void linhaDeQuemJaRecebeuFicaVerdeEQuemSoEntrouNaAgendaNao() throws IOException {
+        BeneficioConcedido recebeu = beneficio("Maria Silva", "11144477735", maternidade, ana);
+        recebeu.setPrimeiraParcela(parcela(1L, 10, StatusPagamento.RECEBIDO));
+        BeneficioConcedido naAgenda = beneficio("José Santos", null, bpc, ana);
+        naAgenda.setPrimeiraParcela(parcela(2L, 12, StatusPagamento.AGENDADO));
 
         try (XSSFWorkbook planilha = ler(BeneficiosConcedidosExcel.gerar("Novembro de 2026",
-                List.of(comPagamento, semPagamento)))) {
+                List.of(recebeu, naAgenda)))) {
             XSSFSheet aba = planilha.getSheet(BeneficiosConcedidosExcel.ABA);
+            assertThat(aba.getRow(1).getCell(4).getStringCellValue())
+                    .isEqualTo(BeneficiosConcedidosExcel.recebeuEm(mes.atDay(10)));
+            assertThat(aba.getRow(2).getCell(4).getStringCellValue())
+                    .isEqualTo(BeneficiosConcedidosExcel.naAgendaEm(mes.atDay(12)));
             for (int coluna = 0; coluna < BeneficiosConcedidosExcel.CABECALHO.size(); coluna++) {
                 XSSFColor fundo = aba.getRow(1).getCell(coluna).getCellStyle().getFillForegroundColorColor();
-                assertThat(fundo).as("coluna %d de quem tem pagamento", coluna).isNotNull();
+                assertThat(fundo).as("coluna %d de quem já recebeu", coluna).isNotNull();
                 assertThat(HexFormat.of().withUpperCase().formatHex(fundo.getRGB())).isEqualTo("C6EFCE");
                 assertThat(aba.getRow(2).getCell(coluna).getCellStyle().getFillForegroundColorColor())
-                        .as("coluna %d de quem não tem pagamento", coluna).isNull();
+                        .as("coluna %d de quem só está na agenda", coluna).isNull();
             }
         }
     }
@@ -124,6 +133,10 @@ class BeneficiosConcedidosExcelTest {
             assertThat(aba.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Total (0 benefícios)");
             assertThat(aba.getTables()).isEmpty();
         }
+    }
+
+    private PrimeiraParcela parcela(long pagamentoId, int dia, StatusPagamento status) {
+        return new PrimeiraParcela(pagamentoId, mes.atDay(dia), status, new BigDecimal("1500.00"), "Caixa");
     }
 
     private BeneficioConcedido beneficio(String nome, String cpf, TipoServico tipo, Responsavel responsavel) {

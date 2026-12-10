@@ -3,10 +3,11 @@ package br.com.escritorio.financeiro.web;
 import br.com.escritorio.financeiro.IntegracaoTest;
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
+import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.domain.Permissao;
 import br.com.escritorio.financeiro.domain.Responsavel;
+import br.com.escritorio.financeiro.domain.StatusPagamento;
 import br.com.escritorio.financeiro.domain.TipoServico;
-import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.repository.BeneficioConcedidoRepository;
 import br.com.escritorio.financeiro.repository.PagamentoAgendadoRepository;
 import br.com.escritorio.financeiro.repository.ClienteRepository;
@@ -28,10 +29,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -249,10 +252,12 @@ class BeneficioConcedidoIntegracaoTest extends IntegracaoTest {
 
         BeneficioConcedido comPagamento = beneficioDoCliente("Cliente Com Pagamento Concedido");
         BeneficioConcedido outroBeneficio = beneficioDoCliente("Cliente Outro Benefício Concedido");
-        pagamentoRepository.save(new PagamentoAgendado(comPagamento.getCliente(), List.of(ana), maternidade,
-                mes.atDay(10), new BigDecimal("1500.00"), null));
+        PagamentoAgendado pagamento = pagamentoRepository.save(new PagamentoAgendado(comPagamento.getCliente(),
+                List.of(ana), maternidade, mes.atDay(10), new BigDecimal("1500.00"), null));
         pagamentoRepository.save(new PagamentoAgendado(outroBeneficio.getCliente(), List.of(ana), bpc,
                 mes.atDay(10), new BigDecimal("800.00"), null));
+        String parcela = "/agenda-pagamentos/" + pagamento.getId() + "/editar";
+        String data = mes.atDay(10).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
 
         mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).param("pagamento", "SEM_PAGAMENTO")
                         .with(UsuariosDeTeste.operador()))
@@ -262,8 +267,23 @@ class BeneficioConcedidoIntegracaoTest extends IntegracaoTest {
                         containsStringIgnoringCase("Cliente Outro Benefício Concedido"),
                         containsStringIgnoringCase("linha-sem-pagamento"),
                         containsStringIgnoringCase("Sem pagamento"),
+                        containsStringIgnoringCase("2 sem pagamento"),
+                        containsStringIgnoringCase("1 na agenda"),
                         containsStringIgnoringCase("pagamento=SEM_PAGAMENTO"),
+                        not(containsString(parcela)),
                         not(containsStringIgnoringCase("Cliente Com Pagamento Concedido")))));
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).param("pagamento", "NA_AGENDA")
+                        .with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Cliente Com Pagamento Concedido"),
+                        containsStringIgnoringCase("Na agenda"),
+                        containsString(data),
+                        containsString(parcela),
+                        not(containsStringIgnoringCase("linha-sem-pagamento")),
+                        not(containsStringIgnoringCase("Cliente Sem Pagamento Concedido")),
+                        not(containsStringIgnoringCase("Cliente Outro Benefício Concedido")))));
 
         mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).param("pagamento", "COM_PAGAMENTO")
                         .with(UsuariosDeTeste.operador()))
@@ -271,9 +291,121 @@ class BeneficioConcedidoIntegracaoTest extends IntegracaoTest {
                 .andExpect(content().string(allOf(
                         containsStringIgnoringCase("Cliente Com Pagamento Concedido"),
                         containsStringIgnoringCase("Com pagamento"),
+                        containsString(parcela),
                         not(containsStringIgnoringCase("linha-sem-pagamento")),
                         not(containsStringIgnoringCase("Cliente Sem Pagamento Concedido")),
                         not(containsStringIgnoringCase("Cliente Outro Benefício Concedido")))));
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).param("pagamento", "RECEBEU")
+                        .with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("0 receberam"),
+                        not(containsStringIgnoringCase("Cliente Com Pagamento Concedido")),
+                        not(containsStringIgnoringCase("Cliente Sem Pagamento Concedido")),
+                        not(containsStringIgnoringCase("Cliente Outro Benefício Concedido")))));
+    }
+
+    @Test
+    void pagamentoAnteriorAoMesNaoContaComoPrimeiraParcela() throws Exception {
+        mvc.perform(lancamento("Cliente Pagamento Antigo", "", maternidade, ana, mes));
+        BeneficioConcedido beneficio = beneficioDoCliente("Cliente Pagamento Antigo");
+        PagamentoAgendado antigo = pagamentoRepository.save(new PagamentoAgendado(beneficio.getCliente(), List.of(ana),
+                maternidade, mes.minusMonths(1).atEndOfMonth(), new BigDecimal("900.00"), "Caixa"));
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Cliente Pagamento Antigo"),
+                        containsStringIgnoringCase("1 sem pagamento"),
+                        containsStringIgnoringCase("0 na agenda"),
+                        not(containsString("/agenda-pagamentos/" + antigo.getId() + "/editar")))));
+    }
+
+    @Test
+    void primeiraParcelaRecebidaDepoisDoMesApareceComoRecebeu() throws Exception {
+        mvc.perform(lancamento("Cliente Ja Recebeu", "", maternidade, ana, mes));
+        BeneficioConcedido beneficio = beneficioDoCliente("Cliente Ja Recebeu");
+        PagamentoAgendado pagamento = new PagamentoAgendado(beneficio.getCliente(), List.of(ana), maternidade,
+                mes.plusMonths(1).atDay(3), new BigDecimal("1500.00"), "Caixa");
+        pagamento.setStatus(StatusPagamento.RECEBIDO);
+        pagamento = pagamentoRepository.save(pagamento);
+        String data = pagamento.getDataRecebimento().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).param("pagamento", "RECEBEU")
+                        .with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Cliente Ja Recebeu"),
+                        containsStringIgnoringCase("Recebeu"),
+                        containsString(data),
+                        containsString("/agenda-pagamentos/" + pagamento.getId() + "/editar"),
+                        containsStringIgnoringCase("1 recebeu"))));
+
+        mvc.perform(get("/beneficios-concedidos/{id}", beneficio.getId()).with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Primeira parcela"),
+                        containsStringIgnoringCase("Recebeu"),
+                        containsString(data),
+                        containsString("1.500"),
+                        containsStringIgnoringCase("Caixa"),
+                        containsString("/agenda-pagamentos/" + pagamento.getId() + "/editar"),
+                        not(containsStringIgnoringCase("Lançar na agenda")))));
+    }
+
+    @Test
+    void concessaoAntigaFicaComAParcelaEADoMesSeguinteFicaSem() throws Exception {
+        mvc.perform(lancamento("Cliente Duas Concessões", CPF, maternidade, ana, mes.minusMonths(1)));
+        mvc.perform(lancamento("Cliente Duas Concessões", CPF, maternidade, ana, mes));
+        BeneficioConcedido antiga = beneficioDoClienteNoMes("Cliente Duas Concessões", mes.minusMonths(1));
+        PagamentoAgendado pagamento = pagamentoRepository.save(new PagamentoAgendado(antiga.getCliente(),
+                List.of(ana), maternidade, mes.atDay(8), new BigDecimal("700.00"), null));
+        String parcela = "/agenda-pagamentos/" + pagamento.getId() + "/editar";
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.minusMonths(1).toString())
+                        .with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Cliente Duas Concessões"),
+                        containsStringIgnoringCase("1 na agenda"),
+                        containsString(parcela))));
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString()).with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Cliente Duas Concessões"),
+                        containsStringIgnoringCase("linha-sem-pagamento"),
+                        containsStringIgnoringCase("1 sem pagamento"),
+                        containsStringIgnoringCase("0 na agenda"),
+                        not(containsString(parcela)))));
+    }
+
+    @Test
+    void detalheSemPagamentoAbreAAgendaComClienteEBeneficio() throws Exception {
+        mvc.perform(lancamento("Cliente Para Agenda", CPF, maternidade, ana, mes));
+        BeneficioConcedido beneficio = beneficioDoCliente("Cliente Para Agenda");
+        String atalho = "/agenda-pagamentos/novo?clienteId=" + beneficio.getCliente().getId()
+                + "&amp;tipoServicoId=" + maternidade.getId()
+                + "&amp;data=" + LocalDate.now(relogio);
+
+        mvc.perform(get("/beneficios-concedidos/{id}", beneficio.getId()).with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("ainda não entrou na agenda"),
+                        containsStringIgnoringCase("Lançar na agenda"),
+                        containsStringIgnoringCase(atalho))));
+
+        mvc.perform(get("/agenda-pagamentos/novo")
+                        .param("clienteId", beneficio.getCliente().getId().toString())
+                        .param("tipoServicoId", maternidade.getId().toString())
+                        .param("data", LocalDate.now(relogio).toString())
+                        .with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("value=\"Cliente Para Agenda\""),
+                        containsString("value=\"" + LocalDate.now(relogio) + "\""),
+                        containsString("value=\"" + maternidade.getId() + "\" selected"))));
     }
 
     @Test
@@ -311,6 +443,13 @@ class BeneficioConcedidoIntegracaoTest extends IntegracaoTest {
     private BeneficioConcedido beneficioDoCliente(String nome) {
         return beneficioRepository.findAll().stream()
                 .filter(b -> b.getCliente().getNome().equalsIgnoreCase(nome))
+                .findFirst().orElseThrow();
+    }
+
+    private BeneficioConcedido beneficioDoClienteNoMes(String nome, YearMonth competencia) {
+        return beneficioRepository.findAll().stream()
+                .filter(b -> b.getCliente().getNome().equalsIgnoreCase(nome))
+                .filter(b -> b.getMes().equals(competencia))
                 .findFirst().orElseThrow();
     }
 }

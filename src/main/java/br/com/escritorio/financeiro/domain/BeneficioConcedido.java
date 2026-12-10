@@ -32,9 +32,9 @@ public class BeneficioConcedido extends EntidadeBase {
     @Column(nullable = false)
     private LocalDate competencia;
 
-    /** Preenchido na listagem: já existe pagamento deste cliente para este mesmo benefício. */
+    /** Preenchido na consulta: primeira parcela da agenda deste benefício, ou nulo se ainda não entrou. */
     @Transient
-    private boolean comPagamento;
+    private PrimeiraParcela primeiraParcela;
 
     protected BeneficioConcedido() {
     }
@@ -82,11 +82,25 @@ public class BeneficioConcedido extends EntidadeBase {
         this.competencia = mes.atDay(1);
     }
 
-    public boolean isComPagamento() {
-        return comPagamento;
+    public PrimeiraParcela getPrimeiraParcela() {
+        return primeiraParcela;
     }
 
-    public void setComPagamento(boolean comPagamento) {
-        this.comPagamento = comPagamento;
+    public void setPrimeiraParcela(PrimeiraParcela primeiraParcela) {
+        this.primeiraParcela = primeiraParcela;
+    }
+
+    /** Já existe primeira parcela na agenda, agendada ou recebida. */
+    public boolean isComPagamento() {
+        return primeiraParcela != null;
+    }
+
+    public boolean isRecebeu() {
+        return primeiraParcela != null && primeiraParcela.isRecebeu();
+    }
+
+    /** Entrou na agenda e o cliente ainda não recebeu. */
+    public boolean isNaAgenda() {
+        return primeiraParcela != null && !primeiraParcela.isRecebeu();
     }
 }

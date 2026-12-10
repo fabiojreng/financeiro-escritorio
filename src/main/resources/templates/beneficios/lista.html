@@ -78,6 +78,7 @@
                 <label for="pagamento" class="form-label">Pagamento</label>
                 <select id="pagamento" name="pagamento" class="form-select">
                     <option th:each="opcao : ${T(br.com.escritorio.financeiro.dto.FiltroPagamentoConcedido).values()}"
+                            th:if="${opcao.visivel or opcao == filtro.pagamento}"
                             th:value="${opcao}" th:text="${opcao.rotulo}"
                             th:selected="${opcao == filtro.pagamento}">Todos</option>
                 </select>
@@ -96,6 +97,10 @@
         <span class="badge selo-neutro ms-1" th:text="${quantidade} + ' benefício(s)'">3 benefício(s)</span>
         <span class="small text-body-secondary" th:if="${filtro.filtrado}"
               th:text="'de ' + ${quantidadeMes} + ' no mês'">de 8 no mês</span>
+        <span class="badge selo-pendente ms-1" th:text="${semPagamento} + ' sem pagamento'">2 sem pagamento</span>
+        <span class="badge selo-andamento ms-1" th:text="${naAgenda} + ' na agenda'">1 na agenda</span>
+        <span class="badge selo-sucesso ms-1"
+              th:text="${recebeu} + (${recebeu == 1} ? ' recebeu' : ' receberam')">3 receberam</span>
     </h2>
 
     <div class="card">
@@ -128,9 +133,24 @@
                     <td class="text-nowrap" th:text="${b.cliente.cpfFormatado} ?: '—'">529.982.247-25</td>
                     <td th:text="${b.tipoServico.nome}">Salário-maternidade</td>
                     <td th:text="${b.responsavel?.nome} ?: '—'">Ana</td>
-                    <td>
-                        <span th:if="${b.comPagamento}" class="badge selo-sucesso">Com pagamento</span>
-                        <span th:unless="${b.comPagamento}" class="badge selo-pendente">Sem pagamento</span>
+                    <td class="text-nowrap">
+                        <a th:if="${b.primeiraParcela != null}"
+                           sec:authorize="hasAuthority('AGENDA_EDITAR')"
+                           class="badge text-decoration-none"
+                           th:classappend="${b.recebeu} ? 'selo-sucesso' : 'selo-andamento'"
+                           th:href="@{/agenda-pagamentos/{id}/editar(id=${b.primeiraParcela.pagamentoId})}"
+                           th:title="${b.recebeu} ? 'Abrir a parcela recebida' : 'Abrir a parcela na agenda'">
+                            <span th:text="${b.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</span>
+                            <span th:text="${#temporals.format(b.primeiraParcela.data, 'dd/MM/yyyy')}">10/11/2026</span>
+                        </a>
+                        <span th:if="${b.primeiraParcela != null}"
+                              sec:authorize="!hasAuthority('AGENDA_EDITAR')"
+                              class="badge"
+                              th:classappend="${b.recebeu} ? 'selo-sucesso' : 'selo-andamento'">
+                            <span th:text="${b.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</span>
+                            <span th:text="${#temporals.format(b.primeiraParcela.data, 'dd/MM/yyyy')}">10/11/2026</span>
+                        </span>
+                        <span th:if="${b.primeiraParcela == null}" class="badge selo-pendente">Sem pagamento</span>
                     </td>
                     <td class="text-end text-nowrap">
                         <a th:href="@{/beneficios-concedidos/{id}(id=${b.id})}" class="btn btn-sm btn-outline-secondary">

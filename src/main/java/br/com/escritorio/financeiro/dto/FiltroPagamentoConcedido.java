@@ -1,26 +1,41 @@
 package br.com.escritorio.financeiro.dto;
 
-/** Se o cliente do benefício concedido já tem pagamento daquele mesmo benefício na agenda. */
+import br.com.escritorio.financeiro.domain.BeneficioConcedido;
+
+/** Situação da primeira parcela do benefício concedido na agenda de pagamentos. */
 public enum FiltroPagamentoConcedido {
 
-    TODOS("Todos", "TODOS"),
-    COM_PAGAMENTO("Com pagamento", "COM"),
-    SEM_PAGAMENTO("Sem pagamento", "SEM");
+    TODOS("Todos", true),
+    NA_AGENDA("Na agenda", true),
+    RECEBEU("Recebeu", true),
+    SEM_PAGAMENTO("Sem pagamento", true),
+    /** Link antigo: entrou na agenda, agendado ou já recebido. */
+    COM_PAGAMENTO("Com pagamento", false);
 
     private final String rotulo;
-    private final String consulta;
+    private final boolean visivel;
 
-    FiltroPagamentoConcedido(String rotulo, String consulta) {
+    FiltroPagamentoConcedido(String rotulo, boolean visivel) {
         this.rotulo = rotulo;
-        this.consulta = consulta;
+        this.visivel = visivel;
     }
 
     public String getRotulo() {
         return rotulo;
     }
 
-    /** Valor usado na consulta: TODOS, COM ou SEM. */
-    public String getConsulta() {
-        return consulta;
+    /** Some da lista de opções. Continua aceito no endereço, para não quebrar um link já salvo. */
+    public boolean isVisivel() {
+        return visivel;
+    }
+
+    public boolean aceita(BeneficioConcedido beneficio) {
+        return switch (this) {
+            case TODOS -> true;
+            case NA_AGENDA -> beneficio.isNaAgenda();
+            case RECEBEU -> beneficio.isRecebeu();
+            case SEM_PAGAMENTO -> !beneficio.isComPagamento();
+            case COM_PAGAMENTO -> beneficio.isComPagamento();
+        };
     }
 }

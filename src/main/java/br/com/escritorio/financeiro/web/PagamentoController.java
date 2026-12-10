@@ -132,8 +132,9 @@ public class PagamentoController {
 
     @GetMapping("/novo")
     public String novo(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
-                       @RequestParam(required = false) Long clienteId, Model model) {
-        return exibirFormulario(pagamentoService.novoFormulario(data, clienteId), model);
+                       @RequestParam(required = false) Long clienteId,
+                       @RequestParam(required = false) Long tipoServicoId, Model model) {
+        return exibirFormulario(pagamentoService.novoFormulario(data, clienteId, tipoServicoId), model);
     }
 
     @PostMapping
@@ -214,7 +215,7 @@ public class PagamentoController {
     }
 
     private String exibirFormulario(PagamentoForm form, Model model) {
-        Long tipoAtual = form.isNovo() ? null : form.getTipoServicoId();
+        Long tipoAtual = form.getTipoServicoId();
         List<Long> responsaveisAtuais = form.isNovo() ? List.of() : form.getResponsavelIds();
         model.addAttribute("form", form);
         model.addAttribute("tipos", tipoServicoService.listarParaSelecao(tipoAtual));

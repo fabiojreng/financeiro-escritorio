@@ -4,6 +4,7 @@ import br.com.escritorio.financeiro.domain.AcaoAuditoria;
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.dto.BeneficioConcedidoForm;
 import br.com.escritorio.financeiro.dto.FiltroBeneficiosConcedidos;
+import br.com.escritorio.financeiro.dto.ResumoBeneficiosConcedidos;
 import br.com.escritorio.financeiro.service.AuditoriaService;
 import br.com.escritorio.financeiro.service.BeneficioConcedidoService;
 import br.com.escritorio.financeiro.service.ClienteService;
@@ -67,10 +68,14 @@ public class BeneficioConcedidoController {
             filtro.setMes(mesAtual);
         }
         YearMonth mes = filtro.getMes();
-        List<BeneficioConcedido> beneficios = beneficioService.pesquisar(filtro);
+        ResumoBeneficiosConcedidos resultado = beneficioService.pesquisar(filtro);
+        List<BeneficioConcedido> beneficios = resultado.beneficios();
         model.addAttribute("beneficios", Paginas.de(beneficios, pagina));
         model.addAttribute("quantidade", beneficios.size());
         model.addAttribute("quantidadeMes", filtro.isFiltrado() ? beneficioService.contar(mes) : beneficios.size());
+        model.addAttribute("semPagamento", resultado.semPagamento());
+        model.addAttribute("naAgenda", resultado.naAgenda());
+        model.addAttribute("recebeu", resultado.recebeu());
         model.addAttribute("tipos", tipoServicoService.listar());
         model.addAttribute("responsaveis", responsavelService.listar());
         model.addAttribute("tituloPeriodo", TituloPeriodo.mes(mes));
@@ -90,7 +95,7 @@ public class BeneficioConcedidoController {
             filtro.setMes(YearMonth.from(beneficioService.hoje()));
         }
         String periodo = TituloPeriodo.mes(filtro.getMes());
-        List<BeneficioConcedido> beneficios = beneficioService.pesquisar(filtro);
+        List<BeneficioConcedido> beneficios = beneficioService.pesquisar(filtro).beneficios();
         byte[] arquivo = BeneficiosConcedidosExcel.gerar(periodo, beneficios);
         int linhas = beneficios.size();
         auditoriaService.registrar(AcaoAuditoria.EXPORTACAO, BeneficioConcedidoService.ENTIDADE, null,
@@ -134,6 +139,7 @@ public class BeneficioConcedidoController {
         BeneficioConcedido beneficio = beneficioService.buscar(id);
         model.addAttribute("beneficio", beneficio);
         model.addAttribute("tituloMes", TituloPeriodo.mes(beneficio.getMes()));
+        model.addAttribute("hoje", beneficioService.hoje());
         model.addAttribute("historico", beneficioService.historico(id));
         return VIEW_DETALHE;
     }

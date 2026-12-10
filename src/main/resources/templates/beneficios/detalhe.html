@@ -51,6 +51,40 @@
         </div>
     </div>
 
+    <div class="card mb-3">
+        <div class="card-header"><i class="bi bi-calendar-check text-body-secondary"></i> Primeira parcela</div>
+        <div class="card-body" th:if="${beneficio.primeiraParcela == null}">
+            <p class="mb-3">Este benefício ainda não entrou na agenda de pagamentos.</p>
+            <a class="btn btn-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')"
+               th:href="@{/agenda-pagamentos/novo(clienteId=${beneficio.cliente.id}, tipoServicoId=${beneficio.tipoServico.id}, data=${hoje})}">
+                <i class="bi bi-calendar-plus"></i> Lançar na agenda
+            </a>
+        </div>
+        <div class="card-body" th:if="${beneficio.primeiraParcela != null}">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Situação</dt>
+                <dd class="col-sm-9">
+                    <a sec:authorize="hasAuthority('AGENDA_EDITAR')"
+                       class="badge text-decoration-none"
+                       th:classappend="${beneficio.recebeu} ? 'selo-sucesso' : 'selo-andamento'"
+                       th:href="@{/agenda-pagamentos/{id}/editar(id=${beneficio.primeiraParcela.pagamentoId})}"
+                       th:text="${beneficio.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</a>
+                    <span sec:authorize="!hasAuthority('AGENDA_EDITAR')"
+                          class="badge"
+                          th:classappend="${beneficio.recebeu} ? 'selo-sucesso' : 'selo-andamento'"
+                          th:text="${beneficio.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</span>
+                </dd>
+                <dt class="col-sm-3">Data</dt>
+                <dd class="col-sm-9" th:text="${#temporals.format(beneficio.primeiraParcela.data, 'dd/MM/yyyy')}">10/11/2026</dd>
+                <dt class="col-sm-3">Valor</dt>
+                <dd class="col-sm-9"
+                    th:text="${beneficio.primeiraParcela.valor != null} ? ${#numbers.formatCurrency(beneficio.primeiraParcela.valor)} : '—'">R$ 1.500,00</dd>
+                <dt class="col-sm-3">Banco</dt>
+                <dd class="col-sm-9 mb-0" th:text="${beneficio.primeiraParcela.banco} ?: '—'">Caixa</dd>
+            </dl>
+        </div>
+    </div>
+
     <div class="card mb-3 border-danger-subtle" sec:authorize="hasAuthority('BENEFICIOS_CONCEDIDOS_EXCLUIR')">
         <div class="card-header"><i class="bi bi-trash3 text-danger"></i> Excluir benefício</div>
         <div class="card-body">

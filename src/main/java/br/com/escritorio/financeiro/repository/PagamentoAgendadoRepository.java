@@ -100,13 +100,20 @@ public interface PagamentoAgendadoRepository extends JpaRepository<PagamentoAgen
 
     boolean existsByHonorarioOrigemId(Long origemId);
 
-    /** Pares cliente e tipo de serviço que já têm algum pagamento na agenda. */
+    /**
+     * Pagamentos que podem ser a primeira parcela de um benefício concedido: mesmo cliente e tipo,
+     * a partir do mês da concessão mais antiga considerada.
+     */
     @Query("""
-            select distinct p.cliente.id, p.tipoServico.id
-            from PagamentoAgendado p
-            where p.cliente.id in :clientes
-              and p.tipoServico.id in :tipos
+            select p from PagamentoAgendado p
+              join fetch p.cliente c
+              join fetch p.tipoServico t
+            where c.id in :clientes
+              and t.id in :tipos
+              and p.dataRecebimento >= :desde
+            order by p.dataRecebimento, p.id
             """)
-    List<Object[]> paresComPagamento(@Param("clientes") Collection<Long> clientes,
-                                     @Param("tipos") Collection<Long> tipos);
+    List<PagamentoAgendado> candidatosAPrimeiraParcela(@Param("clientes") Collection<Long> clientes,
+                                                      @Param("tipos") Collection<Long> tipos,
+                                                      @Param("desde") LocalDate desde);
 }

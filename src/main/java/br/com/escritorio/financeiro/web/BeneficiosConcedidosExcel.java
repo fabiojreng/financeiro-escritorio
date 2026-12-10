@@ -2,6 +2,7 @@ package br.com.escritorio.financeiro.web;
 
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cpf;
+import br.com.escritorio.financeiro.domain.PrimeiraParcela;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -11,6 +12,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static br.com.escritorio.financeiro.web.LeiauteImpressaoExcel.ALTURA_LINHA;
@@ -29,13 +32,22 @@ final class BeneficiosConcedidosExcel {
     static final List<String> CABECALHO = List.of("CLIENTE", "CPF", "BENEFÍCIO", "RESPONSÁVEL", "PAGAMENTO");
 
     /** Acima destas larguras (em caracteres) o texto quebra em mais linhas em vez de ser cortado. */
-    private static final int[] LARGURAS_MAXIMAS = {48, 19, 42, 30, 16};
+    private static final int[] LARGURAS_MAXIMAS = {48, 19, 42, 30, 32};
 
-    static final String COM_PAGAMENTO = "Com pagamento";
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     static final String SEM_PAGAMENTO = "Sem pagamento";
 
     /** Mesmo verde da linha de quem já pagou o honorário na agenda de pagamentos. */
-    private static final String VERDE_COM_PAGAMENTO = "C6EFCE";
+    private static final String VERDE_RECEBEU = "C6EFCE";
+
+    static String recebeuEm(LocalDate data) {
+        return "Recebeu em " + DATA.format(data);
+    }
+
+    static String naAgendaEm(LocalDate data) {
+        return "Na agenda em " + DATA.format(data);
+    }
 
     private BeneficiosConcedidosExcel() {
     }
@@ -44,7 +56,7 @@ final class BeneficiosConcedidosExcel {
         try (XSSFWorkbook planilha = new XSSFWorkbook(); ByteArrayOutputStream saida = new ByteArrayOutputStream()) {
             XSSFSheet aba = planilha.createSheet(ABA);
             LeiauteImpressaoExcel.Estilos estilos = new LeiauteImpressaoExcel.Estilos(planilha, "#,##0.00");
-            CellStyle textoComPagamento = estilos.comFundo(estilos.texto, VERDE_COM_PAGAMENTO);
+            CellStyle textoRecebeu = estilos.comFundo(estilos.texto, VERDE_RECEBEU);
 
             LeiauteImpressaoExcel.escreverCabecalho(aba, CABECALHO, estilos.cabecalho);
 
@@ -58,7 +70,7 @@ final class BeneficiosConcedidosExcel {
                 String pagamento = pagamento(beneficio);
                 row.setHeightInPoints(ALTURA_LINHA * LeiauteImpressaoExcel.linhasNecessarias(larguras,
                         cliente, null, tipo, responsavel, pagamento));
-                CellStyle texto = beneficio.isComPagamento() ? textoComPagamento : estilos.texto;
+                CellStyle texto = beneficio.isRecebeu() ? textoRecebeu : estilos.texto;
                 texto(row, 0, cliente, texto);
                 texto(row, 1, Cpf.formatar(beneficio.getCliente().getCpf()), texto);
                 texto(row, 2, tipo, texto);
@@ -109,7 +121,11 @@ final class BeneficiosConcedidosExcel {
     }
 
     private static String pagamento(BeneficioConcedido beneficio) {
-        return beneficio.isComPagamento() ? COM_PAGAMENTO : SEM_PAGAMENTO;
+        PrimeiraParcela parcela = beneficio.getPrimeiraParcela();
+        if (parcela == null) {
+            return SEM_PAGAMENTO;
+        }
+        return parcela.isRecebeu() ? recebeuEm(parcela.data()) : naAgendaEm(parcela.data());
     }
 
     private static String rotuloTotal(int quantidade) {

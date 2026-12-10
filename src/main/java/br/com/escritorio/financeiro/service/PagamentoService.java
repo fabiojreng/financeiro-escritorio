@@ -135,7 +135,7 @@ public class PagamentoService {
     }
 
     @Transactional(readOnly = true)
-    public PagamentoForm novoFormulario(LocalDate data, Long clienteId) {
+    public PagamentoForm novoFormulario(LocalDate data, Long clienteId, Long tipoServicoId) {
         PagamentoForm form = new PagamentoForm();
         form.setDataRecebimento(data);
         if (clienteId != null) {
@@ -145,6 +145,11 @@ public class PagamentoService {
             if (cliente.getCpf() != null) {
                 form.setCpf(Cpf.formatar(cliente.getCpf()));
             }
+        }
+        if (tipoServicoId != null) {
+            TipoServico tipo = tipoServicoRepository.findById(tipoServicoId)
+                    .orElseThrow(() -> new RegistroNaoEncontradoException("Tipo de serviço não encontrado."));
+            form.setTipoServicoId(tipo.getId());
         }
         return form;
     }
