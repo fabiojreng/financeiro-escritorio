@@ -14,6 +14,8 @@ import java.util.Optional;
 
 public interface PericiaRepository extends JpaRepository<Pericia, Long> {
 
+    boolean existsByClienteId(Long clienteId);
+
     @EntityGraph(attributePaths = {"cliente", "tipoPericia", "responsavel", "local", "remarcadaPara"})
     Optional<Pericia> findComDetalhesById(Long id);
 

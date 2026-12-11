@@ -13,6 +13,8 @@ public enum Permissao {
             "Cadastrar clientes novos e alterar os dados dos existentes."),
     CLIENTES_INATIVAR(ModuloPermissao.CLIENTES, "Inativar clientes",
             "Inativar e reativar clientes."),
+    CLIENTES_EXCLUIR(ModuloPermissao.CLIENTES, "Excluir clientes",
+            "Excluir, com motivo, clientes cadastrados por engano ou em duplicidade que não tenham pagamento nem perícia."),
 
     CADASTROS_RESPONSAVEIS(ModuloPermissao.CADASTROS, "Gerenciar responsáveis",
             "Cadastrar, editar, inativar e reativar responsáveis."),

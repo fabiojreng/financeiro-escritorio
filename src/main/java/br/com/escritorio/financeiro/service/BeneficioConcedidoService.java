@@ -6,6 +6,7 @@ import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
 import br.com.escritorio.financeiro.domain.Responsavel;
 import br.com.escritorio.financeiro.domain.TipoServico;
+import br.com.escritorio.financeiro.repository.ClienteRepository;
 import br.com.escritorio.financeiro.dto.BeneficioConcedidoForm;
 import br.com.escritorio.financeiro.dto.FiltroBeneficiosConcedidos;
 import br.com.escritorio.financeiro.dto.FiltroPagamentoConcedido;
@@ -19,8 +20,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** Benefícios já concedidos, lançados mês a mês, separados da agenda de pagamentos. */
 @Service
@@ -35,6 +40,7 @@ public class BeneficioConcedidoService {
 
     private final BeneficioConcedidoRepository beneficioRepository;
     private final PagamentoAgendadoRepository pagamentoRepository;
+    private final ClienteRepository clienteRepository;
     private final TipoServicoService tipoServicoService;
     private final ResponsavelService responsavelService;
     private final ClienteService clienteService;
@@ -43,10 +49,12 @@ public class BeneficioConcedidoService {
 
     public BeneficioConcedidoService(BeneficioConcedidoRepository beneficioRepository,
                                      PagamentoAgendadoRepository pagamentoRepository,
+                                     ClienteRepository clienteRepository,
                                      TipoServicoService tipoServicoService, ResponsavelService responsavelService,
                                      ClienteService clienteService, AuditoriaService auditoriaService, Clock relogio) {
         this.beneficioRepository = beneficioRepository;
         this.pagamentoRepository = pagamentoRepository;
+        this.clienteRepository = clienteRepository;
         this.tipoServicoService = tipoServicoService;
         this.responsavelService = responsavelService;
         this.clienteService = clienteService;
@@ -107,8 +115,40 @@ public class BeneficioConcedidoService {
                 .map(BeneficioConcedido::getCompetencia)
                 .min(LocalDate::compareTo)
                 .orElseThrow();
+        Map<Long, Long> pagamentoNoOutroCliente = pagamentoNoOutroCadastro(concessoes);
+        List<Long> clientesDosPagamentos = new ArrayList<>(clientes);
+        clientesDosPagamentos.addAll(pagamentoNoOutroCliente.values());
         AncoraPrimeiraParcela.distribuir(concessoes,
-                pagamentoRepository.candidatosAPrimeiraParcela(clientes, tipos, desde));
+                pagamentoRepository.candidatosAPrimeiraParcela(clientesDosPagamentos, desde),
+                pagamentoNoOutroCliente);
+    }
+
+    /**
+     * Cadastro antigo cujo nome o do benefício só completa com mais um sobrenome, e que não tem
+     * benefício desta leva. É o caso de "Alana ... Ferreira" com pagamento e "Alana ... Ferreira Santana"
+     * no concedido.
+     */
+    private Map<Long, Long> pagamentoNoOutroCadastro(List<BeneficioConcedido> concessoes) {
+        List<Long> ids = concessoes.stream().map(b -> b.getCliente().getId()).distinct().toList();
+        Set<Long> comBeneficio = new HashSet<>(ids);
+        Map<Long, String> nomePorId = new HashMap<>();
+        for (BeneficioConcedido beneficio : concessoes) {
+            nomePorId.putIfAbsent(beneficio.getCliente().getId(), beneficio.getCliente().getNome());
+        }
+        List<Cliente> parecidos = clienteRepository.nomesQueCompletam(ids);
+        Map<Long, Long> empresta = new HashMap<>();
+        for (Long id : ids) {
+            List<Long> outros = parecidos.stream()
+                    .filter(cliente -> !comBeneficio.contains(cliente.getId()))
+                    .filter(cliente -> NomesParecidos.umCompletaOOutro(nomePorId.get(id), cliente.getNome()))
+                    .map(Cliente::getId)
+                    .distinct()
+                    .toList();
+            if (outros.size() == 1) {
+                empresta.put(id, outros.get(0));
+            }
+        }
+        return empresta;
     }
 
     @Transactional(readOnly = true)

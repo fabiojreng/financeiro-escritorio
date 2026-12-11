@@ -8,11 +8,27 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
     Optional<Cliente> findByCpf(String cpf);
+
+    /**
+     * Outros clientes cujo nome é o deste com sobrenome a mais, ou o contrário.
+     * A comparação fina (quantidade de palavras) fica em {@code NomesParecidos}.
+     */
+    @Query("""
+            select c from Cliente c
+            where exists (
+                select 1 from Cliente b
+                where b.id in :ids
+                  and c.id <> b.id
+                  and (lower(unaccent(c.nome)) like concat(lower(unaccent(b.nome)), ' %')
+                    or lower(unaccent(b.nome)) like concat(lower(unaccent(c.nome)), ' %')))
+            """)
+    List<Cliente> nomesQueCompletam(@Param("ids") Collection<Long> ids);
 
     /**
      * @param padraoNome       padrão LIKE já em minúsculas e sem acentos

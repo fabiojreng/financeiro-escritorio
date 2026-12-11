@@ -1,11 +1,15 @@
 package br.com.escritorio.financeiro.service;
 
 import br.com.escritorio.financeiro.domain.AcaoAuditoria;
+import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
 import br.com.escritorio.financeiro.domain.Cpf;
 import br.com.escritorio.financeiro.dto.ClienteForm;
 import br.com.escritorio.financeiro.dto.FiltroSituacao;
+import br.com.escritorio.financeiro.repository.BeneficioConcedidoRepository;
 import br.com.escritorio.financeiro.repository.ClienteRepository;
+import br.com.escritorio.financeiro.repository.PagamentoAgendadoRepository;
+import br.com.escritorio.financeiro.repository.PericiaRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -16,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 public class ClienteService {
@@ -29,10 +34,18 @@ public class ClienteService {
 
     private final ClienteRepository clienteRepository;
     private final AuditoriaService auditoriaService;
+    private final PagamentoAgendadoRepository pagamentoRepository;
+    private final PericiaRepository periciaRepository;
+    private final BeneficioConcedidoRepository beneficioRepository;
 
-    public ClienteService(ClienteRepository clienteRepository, AuditoriaService auditoriaService) {
+    public ClienteService(ClienteRepository clienteRepository, AuditoriaService auditoriaService,
+                          PagamentoAgendadoRepository pagamentoRepository, PericiaRepository periciaRepository,
+                          BeneficioConcedidoRepository beneficioRepository) {
         this.clienteRepository = clienteRepository;
         this.auditoriaService = auditoriaService;
+        this.pagamentoRepository = pagamentoRepository;
+        this.periciaRepository = periciaRepository;
+        this.beneficioRepository = beneficioRepository;
     }
 
     /**
@@ -275,6 +288,53 @@ public class ClienteService {
         cliente.setAtivo(ativo);
         auditoriaService.registrar(ativo ? AcaoAuditoria.ATIVACAO : AcaoAuditoria.DESATIVACAO, ENTIDADE,
                 cliente.getId(), "Cliente '" + cliente.getNome() + "' " + (ativo ? "ativado." : "desativado."));
+    }
+
+    /** Por que o cliente não pode ser excluído, ou vazio se pode. */
+    @Transactional(readOnly = true)
+    public Optional<String> impedimentoParaExcluir(Long id) {
+        buscar(id);
+        if (pagamentoRepository.existsByClienteId(id)) {
+            return Optional.of("Este cliente tem pagamentos na agenda. Eles ficam no cadastro e o cliente não pode ser excluído.");
+        }
+        if (periciaRepository.existsByClienteId(id)) {
+            return Optional.of("Este cliente tem perícias médicas. Elas ficam no cadastro e o cliente não pode ser excluído.");
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Apaga o cliente cadastrado por engano ou em duplicidade. Benefícios concedidos dele saem junto.
+     * Pagamentos e perícias impedem a exclusão.
+     */
+    @Transactional
+    public Cliente excluir(Long id, String motivo) {
+        Cliente cliente = buscar(id);
+        String motivoValidado = MotivoCancelamento.validar(motivo, "da exclusão");
+        Optional<String> impedimento = impedimentoParaExcluir(id);
+        if (impedimento.isPresent()) {
+            throw new RegraNegocioException(impedimento.get());
+        }
+        List<BeneficioConcedido> beneficios = beneficioRepository.findByClienteIdOrderByCompetenciaAscIdAsc(id);
+        String descricao = "Cliente '" + cliente.getNome() + "' excluído."
+                + (cliente.getCpf() == null ? " Sem CPF." : " CPF " + cliente.getCpfFormatado() + ".")
+                + textoBeneficios(beneficios) + " Motivo: " + motivoValidado;
+        if (!beneficios.isEmpty()) {
+            beneficioRepository.deleteAll(beneficios);
+        }
+        clienteRepository.delete(cliente);
+        auditoriaService.registrar(AcaoAuditoria.EXCLUSAO, ENTIDADE, id, descricao);
+        return cliente;
+    }
+
+    private static String textoBeneficios(List<BeneficioConcedido> beneficios) {
+        if (beneficios.isEmpty()) {
+            return "";
+        }
+        String lista = beneficios.stream()
+                .map(beneficio -> beneficio.getTipoServico().getNome() + " em " + Textos.mes(beneficio.getMes()))
+                .collect(Collectors.joining(", "));
+        return " Benefícios concedidos removidos junto: " + lista + ".";
     }
 
     /**

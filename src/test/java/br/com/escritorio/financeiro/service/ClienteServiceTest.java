@@ -43,7 +43,10 @@ class ClienteServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ClienteService(clienteRepository, auditoriaService);
+        service = new ClienteService(clienteRepository, auditoriaService,
+                org.mockito.Mockito.mock(br.com.escritorio.financeiro.repository.PagamentoAgendadoRepository.class),
+                org.mockito.Mockito.mock(br.com.escritorio.financeiro.repository.PericiaRepository.class),
+                org.mockito.Mockito.mock(br.com.escritorio.financeiro.repository.BeneficioConcedidoRepository.class));
     }
 
     @Test

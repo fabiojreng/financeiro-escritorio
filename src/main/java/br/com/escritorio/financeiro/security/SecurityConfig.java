@@ -28,6 +28,7 @@ import static br.com.escritorio.financeiro.domain.Permissao.CADASTROS_RESPONSAVE
 import static br.com.escritorio.financeiro.domain.Permissao.CADASTROS_TIPOS_PERICIA;
 import static br.com.escritorio.financeiro.domain.Permissao.CADASTROS_TIPOS_SERVICO;
 import static br.com.escritorio.financeiro.domain.Permissao.CLIENTES_EDITAR;
+import static br.com.escritorio.financeiro.domain.Permissao.CLIENTES_EXCLUIR;
 import static br.com.escritorio.financeiro.domain.Permissao.CLIENTES_INATIVAR;
 import static br.com.escritorio.financeiro.domain.Permissao.CLIENTES_VISUALIZAR;
 import static br.com.escritorio.financeiro.domain.Permissao.DESPESAS_CADASTROS;
@@ -137,6 +138,7 @@ public class SecurityConfig {
                                 BENEFICIOS_CONCEDIDOS_EDITAR))
                         .requestMatchers(POST, "/clientes/*/ativar", "/clientes/*/desativar")
                         .hasAuthority(p(CLIENTES_INATIVAR))
+                        .requestMatchers(POST, "/clientes/*/excluir").hasAuthority(p(CLIENTES_EXCLUIR))
                         .requestMatchers(GET, "/clientes/novo", "/clientes/*/editar").hasAuthority(p(CLIENTES_EDITAR))
                         .requestMatchers(POST, "/clientes", "/clientes/*").hasAuthority(p(CLIENTES_EDITAR))
                         .requestMatchers(GET, "/clientes", "/clientes/*").hasAuthority(p(CLIENTES_VISUALIZAR))

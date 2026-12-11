@@ -76,7 +76,10 @@ class PagamentoServiceTest {
     void setUp() {
         ZoneId fuso = ZoneId.of("America/Sao_Paulo");
         Clock relogio = Clock.fixed(HOJE.atStartOfDay(fuso).toInstant(), fuso);
-        ClienteService clienteService = new ClienteService(clienteRepository, auditoriaService);
+        ClienteService clienteService = new ClienteService(clienteRepository, auditoriaService,
+                pagamentoRepository,
+                org.mockito.Mockito.mock(br.com.escritorio.financeiro.repository.PericiaRepository.class),
+                org.mockito.Mockito.mock(br.com.escritorio.financeiro.repository.BeneficioConcedidoRepository.class));
         service = new PagamentoService(pagamentoRepository, responsavelRepository, responsavelPagamentoRepository,
                 tipoServicoRepository, clienteService, auditoriaService, negociacaoHonorarioRepository, relogio);
         responsavel = comId(new Responsavel("Ana", null), 1L);

@@ -23,6 +23,8 @@ public interface BeneficioConcedidoRepository extends JpaRepository<BeneficioCon
 
     long countByCompetencia(LocalDate competencia);
 
+    List<BeneficioConcedido> findByClienteIdOrderByCompetenciaAscIdAsc(Long clienteId);
+
     /**
      * Benefícios concedidos no mês, do cliente em ordem alfabética. O filtro da primeira parcela
      * é aplicado depois, porque depende das outras concessões do mesmo cliente e benefício.

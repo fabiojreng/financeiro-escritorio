@@ -99,6 +99,7 @@ public class ClienteController {
         model.addAttribute("honorarios", honorarioService.valoresPorPagamento(pagamentos));
         model.addAttribute("pericias", periciaService.doCliente(id));
         model.addAttribute("historico", auditoriaService.historico(ClienteService.ENTIDADE, id));
+        model.addAttribute("impedimentoExclusao", clienteService.impedimentoParaExcluir(id).orElse(null));
         return "clientes/detalhe";
     }
 
@@ -136,6 +137,20 @@ public class ClienteController {
         clienteService.alterarSituacao(id, false);
         redirect.addFlashAttribute("sucesso", "Cliente desativado.");
         return "redirect:/clientes/" + id;
+    }
+
+    @PostMapping("/{id}/excluir")
+    public String excluir(@PathVariable Long id, @RequestParam(required = false) String motivo,
+                          RedirectAttributes redirect) {
+        try {
+            Cliente cliente = clienteService.excluir(id, motivo);
+            redirect.addFlashAttribute("sucesso",
+                    "Cliente '" + cliente.getNome() + "' excluído. O registro fica na auditoria.");
+            return "redirect:/clientes";
+        } catch (RegraNegocioException e) {
+            redirect.addFlashAttribute("erro", e.getMessage());
+            return "redirect:/clientes/" + id;
+        }
     }
 
     private String voltarAoFormulario(BindingResult resultado, Model model, RegraNegocioException erro) {

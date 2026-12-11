@@ -166,6 +166,31 @@
         </div>
     </div>
 
+    <div class="card mb-3 border-danger-subtle" sec:authorize="hasAuthority('CLIENTES_EXCLUIR')">
+        <div class="card-header"><i class="bi bi-trash3 text-danger"></i> Excluir cliente</div>
+        <div class="card-body">
+            <p class="small text-body-secondary mb-0" th:if="${impedimentoExclusao != null}">
+                <i class="bi bi-lock"></i> <span th:text="${impedimentoExclusao}">Motivo</span>
+            </p>
+            <form th:if="${impedimentoExclusao == null}"
+                  th:action="@{/clientes/{id}/excluir(id=${cliente.id})}" method="post"
+                  class="d-flex flex-wrap align-items-end gap-2"
+                  data-confirmar-titulo="Excluir este cliente?"
+                  data-confirmar="Ele sai do cadastro e não pode ser recuperado. Benefícios concedidos dele também saem. Fica apenas o registro na auditoria, com o motivo informado.">
+                <div class="flex-grow-1">
+                    <label class="form-label small mb-1" for="motivoExclusao">
+                        Use só para cadastro feito por engano ou em duplicidade. Motivo:
+                    </label>
+                    <input type="text" class="form-control form-control-sm" name="motivo" id="motivoExclusao"
+                           minlength="5" maxlength="500" placeholder="Ex.: cadastrado em duplicidade" required>
+                </div>
+                <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash3"></i> Excluir cliente
+                </button>
+            </form>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-header"><i class="bi bi-clock-history text-body-secondary"></i> Histórico de alterações do cadastro</div>
         <ul class="list-group list-group-flush">

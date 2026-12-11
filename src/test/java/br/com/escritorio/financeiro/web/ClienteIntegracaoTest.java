@@ -1,15 +1,26 @@
 package br.com.escritorio.financeiro.web;
 
 import br.com.escritorio.financeiro.IntegracaoTest;
+import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
+import br.com.escritorio.financeiro.domain.PagamentoAgendado;
+import br.com.escritorio.financeiro.domain.Responsavel;
+import br.com.escritorio.financeiro.domain.TipoServico;
+import br.com.escritorio.financeiro.repository.BeneficioConcedidoRepository;
 import br.com.escritorio.financeiro.repository.ClienteRepository;
+import br.com.escritorio.financeiro.repository.PagamentoAgendadoRepository;
+import br.com.escritorio.financeiro.repository.ResponsavelRepository;
+import br.com.escritorio.financeiro.repository.TipoServicoRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,7 +32,9 @@ import static br.com.escritorio.financeiro.security.UsuariosDeTeste.operador;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +46,14 @@ class ClienteIntegracaoTest extends IntegracaoTest {
 
     @Autowired
     private ClienteRepository clienteRepository;
+    @Autowired
+    private BeneficioConcedidoRepository beneficioRepository;
+    @Autowired
+    private PagamentoAgendadoRepository pagamentoRepository;
+    @Autowired
+    private ResponsavelRepository responsavelRepository;
+    @Autowired
+    private TipoServicoRepository tipoServicoRepository;
 
     @Test
     void cadastraClienteComCpfFormatadoEMostraAFicha() throws Exception {
@@ -142,6 +163,44 @@ class ClienteIntegracaoTest extends IntegracaoTest {
                         .param("nome", "Futuro").param("dataCadastro", LocalDate.now().plusDays(1).toString()))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeHasFieldErrors("form", "dataCadastro"));
+    }
+
+    @Test
+    void excluiClienteSemPagamentoELevaOsBeneficiosConcedidos() throws Exception {
+        Cliente cliente = salvar("Cliente Excluir Teste", null);
+        TipoServico maternidade = tipoServicoRepository.save(new TipoServico("Maternidade Excluir Cliente", null));
+        beneficioRepository.save(new BeneficioConcedido(cliente, maternidade, null, YearMonth.of(2026, 11)));
+
+        mvc.perform(get("/clientes/{id}", cliente.getId()).with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsStringIgnoringCase("Excluir cliente")));
+
+        mvc.perform(post("/clientes/{id}/excluir", cliente.getId()).with(operador()).with(csrf())
+                        .param("motivo", "cadastrado em duplicidade"))
+                .andExpect(redirectedUrl("/clientes"))
+                .andExpect(flash().attributeExists("sucesso"));
+
+        assertThat(clienteRepository.findById(cliente.getId())).isEmpty();
+        assertThat(beneficioRepository.findByClienteIdOrderByCompetenciaAscIdAsc(cliente.getId())).isEmpty();
+    }
+
+    @Test
+    void naoExcluiClienteQueTemPagamento() throws Exception {
+        Cliente cliente = salvar("Cliente Com Pagamento Teste", null);
+        Responsavel ana = responsavelRepository.save(new Responsavel("Ana Excluir Cliente", null));
+        TipoServico maternidade = tipoServicoRepository.save(new TipoServico("Maternidade Com Pagamento", null));
+        pagamentoRepository.save(new PagamentoAgendado(cliente, List.of(ana), maternidade,
+                LocalDate.of(2026, 11, 24), new BigDecimal("1000.00"), null));
+
+        mvc.perform(get("/clientes/{id}", cliente.getId()).with(operador()))
+                .andExpect(content().string(containsStringIgnoringCase("tem pagamentos na agenda")));
+
+        mvc.perform(post("/clientes/{id}/excluir", cliente.getId()).with(operador()).with(csrf())
+                        .param("motivo", "quero apagar mesmo assim"))
+                .andExpect(redirectedUrl("/clientes/" + cliente.getId()))
+                .andExpect(flash().attributeExists("erro"));
+
+        assertThat(clienteRepository.findById(cliente.getId())).isPresent();
     }
 
     private Cliente salvar(String nome, String cpf) {
