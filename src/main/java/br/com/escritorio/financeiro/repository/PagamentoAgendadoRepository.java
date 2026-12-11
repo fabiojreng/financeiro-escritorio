@@ -110,6 +110,8 @@ public interface PagamentoAgendadoRepository extends JpaRepository<PagamentoAgen
             select p from PagamentoAgendado p
               join fetch p.cliente c
               join fetch p.tipoServico t
+              left join fetch p.responsaveis rp
+              left join fetch rp.responsavel
             where c.id in :clientes
             order by p.dataRecebimento, p.id
             """)

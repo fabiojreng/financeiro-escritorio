@@ -457,6 +457,34 @@ class BeneficioConcedidoIntegracaoTest extends IntegracaoTest {
     }
 
     @Test
+    void responsavelDaAgendaApareceQuandoOBeneficioNaoTem() throws Exception {
+        mvc.perform(post("/beneficios-concedidos").with(UsuariosDeTeste.operador()).with(csrf())
+                        .param("nomeCliente", "Cliente Responsavel So Na Agenda")
+                        .param("competencia", mes.toString())
+                        .param("tipoServicoId", maternidade.getId().toString()))
+                .andExpect(redirectedUrl("/beneficios-concedidos?mes=" + mes));
+
+        BeneficioConcedido beneficio = beneficioDoCliente("Cliente Responsavel So Na Agenda");
+        pagamentoRepository.save(new PagamentoAgendado(beneficio.getCliente(), List.of(ana), maternidade,
+                mes.atDay(12), new BigDecimal("900.00"), null));
+
+        String lista = mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString())
+                        .with(UsuariosDeTeste.operador()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        int linha = lista.toUpperCase().indexOf("CLIENTE RESPONSAVEL SO NA AGENDA");
+        assertThat(linha).isNotNegative();
+        assertThat(lista.substring(linha, linha + 800)).contains(ana.getNome());
+
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString())
+                        .param("responsavelId", ana.getId().toString()).with(UsuariosDeTeste.operador()))
+                .andExpect(content().string(containsStringIgnoringCase("Cliente Responsavel So Na Agenda")));
+        mvc.perform(get("/beneficios-concedidos").param("mes", mes.toString())
+                        .param("responsavelId", bruno.getId().toString()).with(UsuariosDeTeste.operador()))
+                .andExpect(content().string(not(containsStringIgnoringCase("Cliente Responsavel So Na Agenda"))));
+    }
+
+    @Test
     void pagamentoDoCadastroMaisCurtoApareceNoBeneficioDoNomeCompleto() throws Exception {
         Cliente curto = clienteRepository.save(new Cliente("Alana Gabriella Lima Ferreira", LocalDate.now(relogio)));
         curto.setCpf("06188624303");

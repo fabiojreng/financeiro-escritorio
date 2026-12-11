@@ -41,6 +41,13 @@ public class BeneficioConcedido extends EntidadeBase {
     @Transient
     private List<PrimeiraParcela> pagamentos = List.of();
 
+    /** Responsáveis dos pagamentos deste cliente, quando a ficha do benefício não tem o seu. */
+    @Transient
+    private List<Long> responsaveisAgendaIds = List.of();
+
+    @Transient
+    private List<String> responsaveisAgenda = List.of();
+
     protected BeneficioConcedido() {
     }
 
@@ -101,6 +108,32 @@ public class BeneficioConcedido extends EntidadeBase {
 
     public void setPagamentos(List<PrimeiraParcela> pagamentos) {
         this.pagamentos = pagamentos == null ? List.of() : List.copyOf(pagamentos);
+    }
+
+    public void setResponsaveisDaAgenda(List<Long> ids, List<String> nomes) {
+        this.responsaveisAgendaIds = ids == null ? List.of() : List.copyOf(ids);
+        this.responsaveisAgenda = nomes == null ? List.of() : List.copyOf(nomes);
+    }
+
+    /**
+     * Nome da ficha do benefício. Se ela não tiver responsável, usa os da agenda de pagamentos.
+     */
+    public String getResponsavelExibido() {
+        if (responsavel != null && responsavel.getNome() != null && !responsavel.getNome().isBlank()) {
+            return responsavel.getNome();
+        }
+        if (responsaveisAgenda.isEmpty()) {
+            return null;
+        }
+        return String.join(", ", responsaveisAgenda);
+    }
+
+    /** O responsável está na ficha do benefício ou em algum pagamento deste cliente. */
+    public boolean temResponsavel(Long responsavelId) {
+        if (responsavel != null && responsavelId.equals(responsavel.getId())) {
+            return true;
+        }
+        return responsaveisAgendaIds.contains(responsavelId);
     }
 
     /** Já existe pagamento na agenda, agendado ou recebido. */

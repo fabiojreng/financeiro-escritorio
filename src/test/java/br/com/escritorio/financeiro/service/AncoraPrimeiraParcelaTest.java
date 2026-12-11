@@ -5,6 +5,7 @@ import br.com.escritorio.financeiro.domain.Cliente;
 import br.com.escritorio.financeiro.domain.EntidadeBase;
 import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.domain.PrimeiraParcela;
+import br.com.escritorio.financeiro.domain.Responsavel;
 import br.com.escritorio.financeiro.domain.StatusPagamento;
 import br.com.escritorio.financeiro.domain.TipoServico;
 import org.junit.jupiter.api.Test;
@@ -133,6 +134,21 @@ class AncoraPrimeiraParcelaTest {
         assertThat(NomesParecidos.umCompletaOOutro(
                 "Ana Beatriz Silva Lima", "Ana Beatriz Silva da Conceição")).isFalse();
         assertThat(NomesParecidos.umCompletaOOutro("Ana Beatriz Silva", "Ana Beatriz Silva Lima")).isFalse();
+    }
+
+    @Test
+    void responsavelDoPagamentoApareceQuandoOBeneficioNaoTem() {
+        Responsavel jeane = new Responsavel("Jeane Oliveira", null);
+        id(jeane, 7L);
+        BeneficioConcedido beneficio = concessao(1L, maria, maternidade, novembro);
+        PagamentoAgendado pagamento = pagamento(5L, maria, maternidade, novembro.atDay(10), StatusPagamento.AGENDADO);
+        pagamento.adicionarResponsavel(jeane);
+
+        AncoraPrimeiraParcela.distribuir(List.of(beneficio), List.of(pagamento));
+
+        assertThat(beneficio.getResponsavel()).isNull();
+        assertThat(beneficio.getResponsavelExibido()).isEqualTo("Jeane Oliveira");
+        assertThat(beneficio.temResponsavel(7L)).isTrue();
     }
 
     @Test

@@ -143,7 +143,7 @@
                     </td>
                     <td class="text-nowrap" th:text="${b.cliente.cpfFormatado} ?: '—'">529.982.247-25</td>
                     <td th:text="${b.tipoServico.nome}">Salário-maternidade</td>
-                    <td th:text="${b.responsavel?.nome} ?: '—'">Ana</td>
+                    <td th:text="${b.responsavelExibido} ?: '—'">Ana</td>
                     <td class="text-nowrap">
                         <a th:if="${b.primeiraParcela != null}"
                            sec:authorize="hasAuthority('AGENDA_EDITAR')"

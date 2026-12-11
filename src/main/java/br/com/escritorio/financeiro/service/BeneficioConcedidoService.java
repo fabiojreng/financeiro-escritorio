@@ -80,8 +80,12 @@ public class BeneficioConcedidoService {
         String digitos = termo.replaceAll("[\\s.\\-]", "");
         String padraoCpf = digitos.matches("\\d{" + DIGITOS_MINIMOS_BUSCA_CPF + ",11}") ? "%" + digitos + "%" : "";
         List<BeneficioConcedido> beneficios = beneficioRepository.pesquisar(filtro.getMes().atDay(1),
-                Textos.padraoBusca(termo), padraoCpf, filtro.getTipoServicoId(), filtro.getResponsavelId());
+                Textos.padraoBusca(termo), padraoCpf, filtro.getTipoServicoId(), null);
         marcarPagamentos(beneficios);
+        if (filtro.getResponsavelId() != null) {
+            Long responsavelId = filtro.getResponsavelId();
+            beneficios = beneficios.stream().filter(beneficio -> beneficio.temResponsavel(responsavelId)).toList();
+        }
         int semPagamento = 0;
         int naAgenda = 0;
         int recebeu = 0;

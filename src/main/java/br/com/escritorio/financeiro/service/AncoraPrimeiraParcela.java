@@ -3,6 +3,7 @@ package br.com.escritorio.financeiro.service;
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.domain.PrimeiraParcela;
+import br.com.escritorio.financeiro.domain.ResponsavelPagamento;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,14 +47,25 @@ final class AncoraPrimeiraParcela {
             doCliente.sort(Comparator.comparing(PagamentoAgendado::getDataRecebimento)
                     .thenComparing(PagamentoAgendado::getId, Comparator.nullsLast(Long::compareTo)));
             List<PrimeiraParcela> linhas = new ArrayList<>();
+            List<Long> responsavelIds = new ArrayList<>();
+            List<String> responsavelNomes = new ArrayList<>();
             Set<Long> vistos = new HashSet<>();
+            Set<Long> responsaveisVistos = new HashSet<>();
             for (PagamentoAgendado pagamento : doCliente) {
                 if (pagamento.getId() != null && !vistos.add(pagamento.getId())) {
                     continue;
                 }
                 linhas.add(PrimeiraParcela.de(pagamento));
+                for (ResponsavelPagamento vinculo : pagamento.getResponsaveis()) {
+                    if (vinculo.getResponsavel().getId() != null
+                            && responsaveisVistos.add(vinculo.getResponsavel().getId())) {
+                        responsavelIds.add(vinculo.getResponsavel().getId());
+                        responsavelNomes.add(vinculo.getResponsavel().getNome());
+                    }
+                }
             }
             beneficio.setPagamentos(linhas);
+            beneficio.setResponsaveisDaAgenda(responsavelIds, responsavelNomes);
             beneficio.setPrimeiraParcela(linhas.stream()
                     .filter(PrimeiraParcela::isRecebeu)
                     .findFirst()

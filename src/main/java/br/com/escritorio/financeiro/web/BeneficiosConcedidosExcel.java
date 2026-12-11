@@ -118,7 +118,8 @@ final class BeneficiosConcedidosExcel {
     }
 
     private static String responsavel(BeneficioConcedido beneficio) {
-        return beneficio.getResponsavel() == null ? "—" : beneficio.getResponsavel().getNome();
+        String nome = beneficio.getResponsavelExibido();
+        return nome == null || nome.isBlank() ? "—" : nome;
     }
 
     private static String pagamento(BeneficioConcedido beneficio) {
