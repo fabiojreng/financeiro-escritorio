@@ -25,7 +25,8 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
                 select 1 from Cliente b
                 where b.id in :ids
                   and c.id <> b.id
-                  and (lower(unaccent(c.nome)) like concat(lower(unaccent(b.nome)), ' %')
+                  and (lower(unaccent(c.nome)) = lower(unaccent(b.nome))
+                    or lower(unaccent(c.nome)) like concat(lower(unaccent(b.nome)), ' %')
                     or lower(unaccent(b.nome)) like concat(lower(unaccent(c.nome)), ' %')))
             """)
     List<Cliente> nomesQueCompletam(@Param("ids") Collection<Long> ids);

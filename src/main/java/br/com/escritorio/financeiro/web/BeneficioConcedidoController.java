@@ -2,12 +2,14 @@ package br.com.escritorio.financeiro.web;
 
 import br.com.escritorio.financeiro.domain.AcaoAuditoria;
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
+import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.dto.BeneficioConcedidoForm;
 import br.com.escritorio.financeiro.dto.FiltroBeneficiosConcedidos;
 import br.com.escritorio.financeiro.dto.ResumoBeneficiosConcedidos;
 import br.com.escritorio.financeiro.service.AuditoriaService;
 import br.com.escritorio.financeiro.service.BeneficioConcedidoService;
 import br.com.escritorio.financeiro.service.ClienteService;
+import br.com.escritorio.financeiro.service.HonorarioService;
 import br.com.escritorio.financeiro.service.RegraNegocioException;
 import br.com.escritorio.financeiro.service.ResponsavelService;
 import br.com.escritorio.financeiro.service.TipoServicoService;
@@ -48,15 +50,18 @@ public class BeneficioConcedidoController {
     private final TipoServicoService tipoServicoService;
     private final ResponsavelService responsavelService;
     private final ClienteService clienteService;
+    private final HonorarioService honorarioService;
     private final AuditoriaService auditoriaService;
 
     public BeneficioConcedidoController(BeneficioConcedidoService beneficioService,
                                         TipoServicoService tipoServicoService, ResponsavelService responsavelService,
-                                        ClienteService clienteService, AuditoriaService auditoriaService) {
+                                        ClienteService clienteService, HonorarioService honorarioService,
+                                        AuditoriaService auditoriaService) {
         this.beneficioService = beneficioService;
         this.tipoServicoService = tipoServicoService;
         this.responsavelService = responsavelService;
         this.clienteService = clienteService;
+        this.honorarioService = honorarioService;
         this.auditoriaService = auditoriaService;
     }
 
@@ -137,7 +142,10 @@ public class BeneficioConcedidoController {
     @GetMapping("/{id}")
     public String detalhar(@PathVariable Long id, Model model) {
         BeneficioConcedido beneficio = beneficioService.buscar(id);
+        List<PagamentoAgendado> pagamentos = beneficioService.pagamentos(beneficio);
         model.addAttribute("beneficio", beneficio);
+        model.addAttribute("pagamentos", pagamentos);
+        model.addAttribute("honorarios", honorarioService.valoresPorPagamento(pagamentos));
         model.addAttribute("tituloMes", TituloPeriodo.mes(beneficio.getMes()));
         model.addAttribute("hoje", beneficioService.hoje());
         model.addAttribute("historico", beneficioService.historico(id));

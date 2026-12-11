@@ -97,10 +97,21 @@
         <span class="badge selo-neutro ms-1" th:text="${quantidade} + ' benefício(s)'">3 benefício(s)</span>
         <span class="small text-body-secondary" th:if="${filtro.filtrado}"
               th:text="'de ' + ${quantidadeMes} + ' no mês'">de 8 no mês</span>
-        <span class="badge selo-pendente ms-1" th:text="${semPagamento} + ' sem pagamento'">2 sem pagamento</span>
-        <span class="badge selo-andamento ms-1" th:text="${naAgenda} + ' na agenda'">1 na agenda</span>
-        <span class="badge selo-sucesso ms-1"
-              th:text="${recebeu} + (${recebeu == 1} ? ' recebeu' : ' receberam')">3 receberam</span>
+        <a class="badge text-decoration-none ms-1 selo-pendente"
+           th:classappend="${filtro.pagamento.name() == 'SEM_PAGAMENTO'} ? 'border border-dark' : ''"
+           th:href="@{/beneficios-concedidos(mes=${filtro.mes}, busca=${filtro.busca}, tipoServicoId=${filtro.tipoServicoId}, responsavelId=${filtro.responsavelId}, pagamento=${filtro.pagamento.name() == 'SEM_PAGAMENTO' ? 'TODOS' : 'SEM_PAGAMENTO'})}"
+           th:text="${semPagamento} + ' sem pagamento'"
+           th:title="${filtro.pagamento.name() == 'SEM_PAGAMENTO'} ? 'Mostrar todos de novo' : 'Filtrar quem está sem pagamento'">2 sem pagamento</a>
+        <a class="badge text-decoration-none ms-1 selo-andamento"
+           th:classappend="${filtro.pagamento.name() == 'NA_AGENDA'} ? 'border border-dark' : ''"
+           th:href="@{/beneficios-concedidos(mes=${filtro.mes}, busca=${filtro.busca}, tipoServicoId=${filtro.tipoServicoId}, responsavelId=${filtro.responsavelId}, pagamento=${filtro.pagamento.name() == 'NA_AGENDA' ? 'TODOS' : 'NA_AGENDA'})}"
+           th:text="${naAgenda} + ' na agenda'"
+           th:title="${filtro.pagamento.name() == 'NA_AGENDA'} ? 'Mostrar todos de novo' : 'Filtrar quem está na agenda'">1 na agenda</a>
+        <a class="badge text-decoration-none ms-1 selo-sucesso"
+           th:classappend="${filtro.pagamento.name() == 'RECEBEU'} ? 'border border-dark' : ''"
+           th:href="@{/beneficios-concedidos(mes=${filtro.mes}, busca=${filtro.busca}, tipoServicoId=${filtro.tipoServicoId}, responsavelId=${filtro.responsavelId}, pagamento=${filtro.pagamento.name() == 'RECEBEU' ? 'TODOS' : 'RECEBEU'})}"
+           th:text="${recebeu} + (${recebeu == 1} ? ' recebeu' : ' receberam')"
+           th:title="${filtro.pagamento.name() == 'RECEBEU'} ? 'Mostrar todos de novo' : 'Filtrar quem já recebeu'">3 receberam</a>
     </h2>
 
     <div class="card">
@@ -150,6 +161,8 @@
                             <span th:text="${b.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</span>
                             <span th:text="${#temporals.format(b.primeiraParcela.data, 'dd/MM/yyyy')}">10/11/2026</span>
                         </span>
+                        <span class="small text-body-secondary" th:if="${b.pagamentos.size() > 1}"
+                              th:text="'e mais ' + ${b.pagamentos.size() - 1}">e mais 1</span>
                         <span th:if="${b.primeiraParcela == null}" class="badge selo-pendente">Sem pagamento</span>
                     </td>
                     <td class="text-end text-nowrap">

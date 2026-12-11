@@ -15,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static br.com.escritorio.financeiro.web.LeiauteImpressaoExcel.ALTURA_LINHA;
 import static br.com.escritorio.financeiro.web.LeiauteImpressaoExcel.LINHA_CABECALHO;
@@ -121,11 +122,21 @@ final class BeneficiosConcedidosExcel {
     }
 
     private static String pagamento(BeneficioConcedido beneficio) {
-        PrimeiraParcela parcela = beneficio.getPrimeiraParcela();
-        if (parcela == null) {
-            return SEM_PAGAMENTO;
+        List<PrimeiraParcela> linhas = beneficio.getPagamentos();
+        if (linhas != null && !linhas.isEmpty()) {
+            boolean varios = linhas.size() > 1;
+            return linhas.stream().map(parcela -> linha(parcela, varios)).collect(Collectors.joining("\n"));
         }
-        return parcela.isRecebeu() ? recebeuEm(parcela.data()) : naAgendaEm(parcela.data());
+        PrimeiraParcela parcela = beneficio.getPrimeiraParcela();
+        return parcela == null ? SEM_PAGAMENTO : linha(parcela, false);
+    }
+
+    private static String linha(PrimeiraParcela parcela, boolean comBeneficio) {
+        String texto = parcela.isRecebeu() ? recebeuEm(parcela.data()) : naAgendaEm(parcela.data());
+        if (!comBeneficio || parcela.beneficio() == null || parcela.beneficio().isBlank()) {
+            return texto;
+        }
+        return texto + " · " + parcela.beneficio();
     }
 
     private static String rotuloTotal(int quantidade) {

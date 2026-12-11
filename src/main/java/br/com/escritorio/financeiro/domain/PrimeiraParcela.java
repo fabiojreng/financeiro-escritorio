@@ -3,9 +3,9 @@ package br.com.escritorio.financeiro.domain;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Primeira parcela da agenda de um benefício concedido. Calculada na consulta, não é gravada. */
+/** Parcela da agenda ligada a um benefício concedido. Calculada na consulta, não é gravada. */
 public record PrimeiraParcela(Long pagamentoId, LocalDate data, StatusPagamento status,
-                              BigDecimal valor, String banco) {
+                              BigDecimal valor, String banco, String beneficio) {
 
     public boolean isRecebeu() {
         return status == StatusPagamento.RECEBIDO;
@@ -13,6 +13,6 @@ public record PrimeiraParcela(Long pagamentoId, LocalDate data, StatusPagamento 
 
     public static PrimeiraParcela de(PagamentoAgendado pagamento) {
         return new PrimeiraParcela(pagamento.getId(), pagamento.getDataRecebimento(), pagamento.getStatus(),
-                pagamento.getValor(), pagamento.getBanco());
+                pagamento.getValor(), pagamento.getBanco(), pagamento.getTipoServico().getNome());
     }
 }

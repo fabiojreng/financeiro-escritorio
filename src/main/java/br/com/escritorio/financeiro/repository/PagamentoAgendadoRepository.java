@@ -103,17 +103,15 @@ public interface PagamentoAgendadoRepository extends JpaRepository<PagamentoAgen
     boolean existsByClienteId(Long clienteId);
 
     /**
-     * Pagamentos desses clientes a partir do mês da concessão mais antiga. O tipo é comparado
-     * depois, pelo nome, para "Salário-maternidade" e "Salario-maternidade" serem o mesmo benefício.
+     * Pagamentos desses clientes, em qualquer data. O tipo é comparado depois, pelo nome, para
+     * "Salário-maternidade" e "Salario-maternidade" serem o mesmo benefício.
      */
     @Query("""
             select p from PagamentoAgendado p
               join fetch p.cliente c
               join fetch p.tipoServico t
             where c.id in :clientes
-              and p.dataRecebimento >= :desde
             order by p.dataRecebimento, p.id
             """)
-    List<PagamentoAgendado> candidatosAPrimeiraParcela(@Param("clientes") Collection<Long> clientes,
-                                                      @Param("desde") LocalDate desde);
+    List<PagamentoAgendado> candidatosAPrimeiraParcela(@Param("clientes") Collection<Long> clientes);
 }

@@ -10,6 +10,7 @@ import jakarta.persistence.Transient;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 
 /** Benefício já concedido a um cliente, lançado no mês da concessão. */
 @Entity
@@ -32,9 +33,13 @@ public class BeneficioConcedido extends EntidadeBase {
     @Column(nullable = false)
     private LocalDate competencia;
 
-    /** Preenchido na consulta: primeira parcela da agenda deste benefício, ou nulo se ainda não entrou. */
+    /** Preenchido na consulta: pagamento mais antigo deste cliente, ou nulo se não houver. */
     @Transient
     private PrimeiraParcela primeiraParcela;
+
+    /** Preenchido na consulta: todos os pagamentos deste cliente, em qualquer data e benefício. */
+    @Transient
+    private List<PrimeiraParcela> pagamentos = List.of();
 
     protected BeneficioConcedido() {
     }
@@ -90,17 +95,29 @@ public class BeneficioConcedido extends EntidadeBase {
         this.primeiraParcela = primeiraParcela;
     }
 
-    /** Já existe primeira parcela na agenda, agendada ou recebida. */
-    public boolean isComPagamento() {
-        return primeiraParcela != null;
+    public List<PrimeiraParcela> getPagamentos() {
+        return pagamentos;
     }
 
+    public void setPagamentos(List<PrimeiraParcela> pagamentos) {
+        this.pagamentos = pagamentos == null ? List.of() : List.copyOf(pagamentos);
+    }
+
+    /** Já existe pagamento na agenda, agendado ou recebido. */
+    public boolean isComPagamento() {
+        return primeiraParcela != null || (pagamentos != null && !pagamentos.isEmpty());
+    }
+
+    /** Algum pagamento deste cliente já foi recebido. */
     public boolean isRecebeu() {
+        if (pagamentos != null && !pagamentos.isEmpty()) {
+            return pagamentos.stream().anyMatch(PrimeiraParcela::isRecebeu);
+        }
         return primeiraParcela != null && primeiraParcela.isRecebeu();
     }
 
-    /** Entrou na agenda e o cliente ainda não recebeu. */
+    /** Entrou na agenda e nenhum pagamento foi recebido ainda. */
     public boolean isNaAgenda() {
-        return primeiraParcela != null && !primeiraParcela.isRecebeu();
+        return isComPagamento() && !isRecebeu();
     }
 }

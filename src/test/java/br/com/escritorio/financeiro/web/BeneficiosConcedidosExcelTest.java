@@ -136,7 +136,8 @@ class BeneficiosConcedidosExcelTest {
     }
 
     private PrimeiraParcela parcela(long pagamentoId, int dia, StatusPagamento status) {
-        return new PrimeiraParcela(pagamentoId, mes.atDay(dia), status, new BigDecimal("1500.00"), "Caixa");
+        return new PrimeiraParcela(pagamentoId, mes.atDay(dia), status, new BigDecimal("1500.00"), "Caixa",
+                "Salário-maternidade");
     }
 
     private BeneficioConcedido beneficio(String nome, String cpf, TipoServico tipo, Responsavel responsavel) {

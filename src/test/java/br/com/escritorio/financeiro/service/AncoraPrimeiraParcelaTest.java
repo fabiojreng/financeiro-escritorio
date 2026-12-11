@@ -4,6 +4,7 @@ import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
 import br.com.escritorio.financeiro.domain.EntidadeBase;
 import br.com.escritorio.financeiro.domain.PagamentoAgendado;
+import br.com.escritorio.financeiro.domain.PrimeiraParcela;
 import br.com.escritorio.financeiro.domain.StatusPagamento;
 import br.com.escritorio.financeiro.domain.TipoServico;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class AncoraPrimeiraParcelaTest {
     private final TipoServico bpc = tipo(2L, "BPC/LOAS");
 
     @Test
-    void pagamentoNoMesAncoraEOAnteriorFicaDeFora() {
+    void pagamentoAnteriorAoMesTambemConta() {
         BeneficioConcedido beneficio = concessao(1L, maria, maternidade, novembro);
         PagamentoAgendado anterior = pagamento(5L, maria, maternidade, novembro.minusMonths(1).atEndOfMonth(),
                 StatusPagamento.RECEBIDO);
@@ -33,9 +34,8 @@ class AncoraPrimeiraParcelaTest {
 
         AncoraPrimeiraParcela.distribuir(List.of(beneficio), List.of(anterior, noDia));
 
-        assertThat(beneficio.isNaAgenda()).isTrue();
-        assertThat(beneficio.getPrimeiraParcela().pagamentoId()).isEqualTo(noDia.getId());
-        assertThat(beneficio.isRecebeu()).isFalse();
+        assertThat(beneficio.isRecebeu()).isTrue();
+        assertThat(beneficio.getPrimeiraParcela().pagamentoId()).isEqualTo(anterior.getId());
     }
 
     @Test
@@ -61,10 +61,11 @@ class AncoraPrimeiraParcelaTest {
 
         AncoraPrimeiraParcela.distribuir(List.of(deNovembro, outubro), List.of(emNovembro, emOutubro));
 
-        assertThat(outubro.getPrimeiraParcela().pagamentoId()).isEqualTo(emOutubro.getId());
-        assertThat(deNovembro.isRecebeu()).isTrue();
-        assertThat(deNovembro.getPrimeiraParcela().pagamentoId()).isEqualTo(emNovembro.getId());
-        assertThat(deNovembro.getPrimeiraParcela().data()).isEqualTo(novembro.atDay(24));
+        assertThat(outubro.getPagamentos()).extracting(PrimeiraParcela::pagamentoId)
+                .containsExactly(emOutubro.getId(), emNovembro.getId());
+        assertThat(deNovembro.getPagamentos()).extracting(PrimeiraParcela::pagamentoId)
+                .containsExactly(emOutubro.getId(), emNovembro.getId());
+        assertThat(deNovembro.getPrimeiraParcela().pagamentoId()).isEqualTo(emOutubro.getId());
     }
 
     @Test
@@ -90,8 +91,10 @@ class AncoraPrimeiraParcelaTest {
 
         AncoraPrimeiraParcela.distribuir(List.of(deNovembro, outubro), List.of(emJaneiro, emNovembro));
 
-        assertThat(outubro.isNaAgenda()).isTrue();
-        assertThat(outubro.getPrimeiraParcela().pagamentoId()).isEqualTo(emNovembro.getId());
+        assertThat(outubro.getPagamentos()).extracting(PrimeiraParcela::pagamentoId)
+                .containsExactly(emNovembro.getId(), emJaneiro.getId());
+        assertThat(deNovembro.getPagamentos()).extracting(PrimeiraParcela::pagamentoId)
+                .containsExactly(emNovembro.getId(), emJaneiro.getId());
         assertThat(deNovembro.isRecebeu()).isTrue();
         assertThat(deNovembro.getPrimeiraParcela().pagamentoId()).isEqualTo(emJaneiro.getId());
     }
@@ -116,7 +119,8 @@ class AncoraPrimeiraParcelaTest {
         BeneficioConcedido beneficio = concessao(1L, longo, maternidade, novembro);
         PagamentoAgendado pagamento = pagamento(5L, curto, maternidade, novembro.atDay(12), StatusPagamento.AGENDADO);
 
-        AncoraPrimeiraParcela.distribuir(List.of(beneficio), List.of(pagamento), Map.of(longo.getId(), curto.getId()));
+        AncoraPrimeiraParcela.distribuir(List.of(beneficio), List.of(pagamento),
+                Map.of(longo.getId(), List.of(curto.getId())));
 
         assertThat(beneficio.isNaAgenda()).isTrue();
         assertThat(beneficio.getPrimeiraParcela().pagamentoId()).isEqualTo(pagamento.getId());
@@ -132,13 +136,15 @@ class AncoraPrimeiraParcelaTest {
     }
 
     @Test
-    void pagamentoDeOutroBeneficioNaoAncora() {
+    void pagamentoDeOutroBeneficioDoMesmoClienteTambemEntra() {
         BeneficioConcedido beneficio = concessao(1L, maria, maternidade, novembro);
         PagamentoAgendado outro = pagamento(5L, maria, bpc, novembro.atDay(10), StatusPagamento.RECEBIDO);
 
         AncoraPrimeiraParcela.distribuir(List.of(beneficio), List.of(outro));
 
-        assertThat(beneficio.isComPagamento()).isFalse();
+        assertThat(beneficio.isRecebeu()).isTrue();
+        assertThat(beneficio.getPagamentos()).hasSize(1);
+        assertThat(beneficio.getPrimeiraParcela().beneficio()).isEqualTo("BPC/LOAS");
     }
 
     private BeneficioConcedido concessao(long id, Cliente cliente, TipoServico tipo, YearMonth mes) {

@@ -4,6 +4,7 @@ import br.com.escritorio.financeiro.domain.AcaoAuditoria;
 import br.com.escritorio.financeiro.domain.Auditoria;
 import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 import br.com.escritorio.financeiro.domain.Cliente;
+import br.com.escritorio.financeiro.domain.PagamentoAgendado;
 import br.com.escritorio.financeiro.domain.Responsavel;
 import br.com.escritorio.financeiro.domain.TipoServico;
 import br.com.escritorio.financeiro.repository.ClienteRepository;
@@ -20,12 +21,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /** Benefícios já concedidos, lançados mês a mês, separados da agenda de pagamentos. */
 @Service
@@ -101,54 +101,71 @@ public class BeneficioConcedidoService {
     }
 
     /**
-     * A primeira parcela usa as outras concessões do mesmo cliente e benefício: a mais antiga fica
-     * com o pagamento mais antigo, e a do mês só aparece quando ainda sobra parcela para ela.
+     * Cada benefício fica com todos os pagamentos da pessoa: o próprio cadastro e o outro de nome
+     * igual ou só mais longo, em qualquer data e qualquer benefício.
      */
     private void marcarPagamentos(List<BeneficioConcedido> beneficios) {
         if (beneficios.isEmpty()) {
             return;
         }
         List<Long> clientes = beneficios.stream().map(b -> b.getCliente().getId()).distinct().toList();
-        List<Long> tipos = beneficios.stream().map(b -> b.getTipoServico().getId()).distinct().toList();
-        List<BeneficioConcedido> concessoes = beneficioRepository.dosClientesETipos(clientes, tipos);
-        LocalDate desde = concessoes.stream()
-                .map(BeneficioConcedido::getCompetencia)
-                .min(LocalDate::compareTo)
-                .orElseThrow();
-        Map<Long, Long> pagamentoNoOutroCliente = pagamentoNoOutroCadastro(concessoes);
+        Map<Long, List<Long>> pagamentoNoOutroCliente = pagamentoNoOutroCadastro(beneficios);
         List<Long> clientesDosPagamentos = new ArrayList<>(clientes);
-        clientesDosPagamentos.addAll(pagamentoNoOutroCliente.values());
-        AncoraPrimeiraParcela.distribuir(concessoes,
-                pagamentoRepository.candidatosAPrimeiraParcela(clientesDosPagamentos, desde),
+        pagamentoNoOutroCliente.values().forEach(clientesDosPagamentos::addAll);
+        AncoraPrimeiraParcela.distribuir(beneficios,
+                pagamentoRepository.candidatosAPrimeiraParcela(clientesDosPagamentos),
                 pagamentoNoOutroCliente);
     }
 
+    /** Pagamentos da pessoa deste benefício, com responsáveis, para a ficha. */
+    @Transactional(readOnly = true)
+    public List<PagamentoAgendado> pagamentos(BeneficioConcedido beneficio) {
+        List<Long> ids = new ArrayList<>();
+        ids.add(beneficio.getCliente().getId());
+        pagamentoNoOutroCadastro(List.of(beneficio)).values().forEach(ids::addAll);
+        return ids.stream()
+                .distinct()
+                .flatMap(id -> pagamentoRepository.findByClienteIdOrderByDataRecebimentoDescIdDesc(id).stream())
+                .sorted(Comparator.comparing(PagamentoAgendado::getDataRecebimento)
+                        .thenComparing(PagamentoAgendado::getId))
+                .toList();
+    }
+
     /**
-     * Cadastro antigo cujo nome o do benefício só completa com mais um sobrenome, e que não tem
-     * benefício desta leva. É o caso de "Alana ... Ferreira" com pagamento e "Alana ... Ferreira Santana"
-     * no concedido.
+     * Outros cadastros da mesma pessoa: nome igual, ou um nome só acrescenta sobrenome ao outro.
+     * CPF diferente nos dois cadastros impede a junção.
      */
-    private Map<Long, Long> pagamentoNoOutroCadastro(List<BeneficioConcedido> concessoes) {
+    private Map<Long, List<Long>> pagamentoNoOutroCadastro(List<BeneficioConcedido> concessoes) {
         List<Long> ids = concessoes.stream().map(b -> b.getCliente().getId()).distinct().toList();
-        Set<Long> comBeneficio = new HashSet<>(ids);
-        Map<Long, String> nomePorId = new HashMap<>();
+        Map<Long, Cliente> origem = new HashMap<>();
         for (BeneficioConcedido beneficio : concessoes) {
-            nomePorId.putIfAbsent(beneficio.getCliente().getId(), beneficio.getCliente().getNome());
+            origem.putIfAbsent(beneficio.getCliente().getId(), beneficio.getCliente());
         }
         List<Cliente> parecidos = clienteRepository.nomesQueCompletam(ids);
-        Map<Long, Long> empresta = new HashMap<>();
+        Map<Long, List<Long>> empresta = new HashMap<>();
         for (Long id : ids) {
+            Cliente deste = origem.get(id);
             List<Long> outros = parecidos.stream()
-                    .filter(cliente -> !comBeneficio.contains(cliente.getId()))
-                    .filter(cliente -> NomesParecidos.umCompletaOOutro(nomePorId.get(id), cliente.getNome()))
+                    .filter(cliente -> NomesParecidos.mesmaPessoa(deste.getNome(), cliente.getNome()))
+                    .filter(cliente -> cpfNaoContradiz(deste, cliente))
                     .map(Cliente::getId)
                     .distinct()
                     .toList();
-            if (outros.size() == 1) {
-                empresta.put(id, outros.get(0));
+            if (!outros.isEmpty()) {
+                empresta.put(id, outros);
             }
         }
         return empresta;
+    }
+
+    private static boolean cpfNaoContradiz(Cliente a, Cliente b) {
+        String deste = digitos(a.getCpf());
+        String outro = digitos(b.getCpf());
+        return deste.isEmpty() || outro.isEmpty() || deste.equals(outro);
+    }
+
+    private static String digitos(String cpf) {
+        return cpf == null ? "" : cpf.replaceAll("\\D", "");
     }
 
     @Transactional(readOnly = true)

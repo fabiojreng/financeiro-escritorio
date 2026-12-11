@@ -6,9 +6,9 @@ import br.com.escritorio.financeiro.domain.BeneficioConcedido;
 public enum FiltroPagamentoConcedido {
 
     TODOS("Todos", true),
+    SEM_PAGAMENTO("Sem pagamento", true),
     NA_AGENDA("Na agenda", true),
     RECEBEU("Recebeu", true),
-    SEM_PAGAMENTO("Sem pagamento", true),
     /** Link antigo: entrou na agenda, agendado ou já recebido. */
     COM_PAGAMENTO("Com pagamento", false);
 

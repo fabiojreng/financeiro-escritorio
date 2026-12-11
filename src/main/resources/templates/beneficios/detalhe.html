@@ -41,6 +41,14 @@
                 </dd>
                 <dt class="col-sm-3">CPF</dt>
                 <dd class="col-sm-9" th:text="${beneficio.cliente.cpfFormatado} ?: 'Não informado'">529.982.247-25</dd>
+                <dt class="col-sm-3">Nome da mãe</dt>
+                <dd class="col-sm-9" th:text="${beneficio.cliente.nomeMae} ?: 'Não informado'">—</dd>
+                <dt class="col-sm-3">Telefone ou contato</dt>
+                <dd class="col-sm-9" th:text="${beneficio.cliente.telefone} ?: 'Não informado'">—</dd>
+                <dt class="col-sm-3">Data de cadastro</dt>
+                <dd class="col-sm-9" th:text="${#temporals.format(beneficio.cliente.dataCadastro, 'dd/MM/yyyy')}">01/01/2026</dd>
+                <dt class="col-sm-3">Observações</dt>
+                <dd class="col-sm-9 texto-multilinha" th:text="${beneficio.cliente.observacoes} ?: 'Nenhuma'">—</dd>
                 <dt class="col-sm-3">Benefício</dt>
                 <dd class="col-sm-9" th:text="${beneficio.tipoServico.nome}">Salário-maternidade</dd>
                 <dt class="col-sm-3">Responsável</dt>
@@ -52,36 +60,65 @@
     </div>
 
     <div class="card mb-3">
-        <div class="card-header"><i class="bi bi-calendar-check text-body-secondary"></i> Primeira parcela</div>
-        <div class="card-body" th:if="${beneficio.primeiraParcela == null}">
-            <p class="mb-3">Este benefício ainda não entrou na agenda de pagamentos.</p>
-            <a class="btn btn-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')"
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-calendar-check text-body-secondary"></i> Pagamentos do cliente</span>
+            <a class="btn btn-sm btn-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')"
                th:href="@{/agenda-pagamentos/novo(clienteId=${beneficio.cliente.id}, tipoServicoId=${beneficio.tipoServico.id}, data=${hoje})}">
-                <i class="bi bi-calendar-plus"></i> Lançar na agenda
+                <i class="bi bi-plus-lg"></i> Lançar pagamento
             </a>
         </div>
-        <div class="card-body" th:if="${beneficio.primeiraParcela != null}">
-            <dl class="row mb-0">
-                <dt class="col-sm-3">Situação</dt>
-                <dd class="col-sm-9">
-                    <a sec:authorize="hasAuthority('AGENDA_EDITAR')"
-                       class="badge text-decoration-none"
-                       th:classappend="${beneficio.recebeu} ? 'selo-sucesso' : 'selo-andamento'"
-                       th:href="@{/agenda-pagamentos/{id}/editar(id=${beneficio.primeiraParcela.pagamentoId})}"
-                       th:text="${beneficio.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</a>
-                    <span sec:authorize="!hasAuthority('AGENDA_EDITAR')"
-                          class="badge"
-                          th:classappend="${beneficio.recebeu} ? 'selo-sucesso' : 'selo-andamento'"
-                          th:text="${beneficio.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</span>
-                </dd>
-                <dt class="col-sm-3">Data</dt>
-                <dd class="col-sm-9" th:text="${#temporals.format(beneficio.primeiraParcela.data, 'dd/MM/yyyy')}">10/11/2026</dd>
-                <dt class="col-sm-3">Valor</dt>
-                <dd class="col-sm-9"
-                    th:text="${beneficio.primeiraParcela.valor != null} ? ${#numbers.formatCurrency(beneficio.primeiraParcela.valor)} : '—'">R$ 1.500,00</dd>
-                <dt class="col-sm-3">Banco</dt>
-                <dd class="col-sm-9 mb-0" th:text="${beneficio.primeiraParcela.banco} ?: '—'">Caixa</dd>
-            </dl>
+        <div class="table-responsive" th:if="${!#lists.isEmpty(pagamentos)}">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Data</th>
+                    <th>Benefício</th>
+                    <th>Responsáveis</th>
+                    <th class="text-end">Valor</th>
+                    <th>Banco</th>
+                    <th class="text-end">Honorário</th>
+                    <th class="text-end" sec:authorize="hasAuthority('REPASSES_VISUALIZAR')">Repasse</th>
+                    <th>Cliente recebeu?</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="p : ${pagamentos}">
+                    <td class="text-nowrap" th:text="${#temporals.format(p.dataRecebimento, 'dd/MM/yyyy')}">24/11/2026</td>
+                    <td>
+                        <span th:text="${p.tipoServico.nome}">Salário-maternidade</span>
+                        <div class="small text-body-secondary" th:if="${p.cliente.id != beneficio.cliente.id}"
+                             th:text="'Cadastro ' + ${p.cliente.nome}">Cadastro</div>
+                    </td>
+                    <td th:text="${p.nomesResponsaveis} ?: '—'">Ana</td>
+                    <td class="text-end text-nowrap"
+                        th:text="${p.valor != null} ? ${#numbers.formatCurrency(p.valor)} : '—'">R$ 1.443,00</td>
+                    <td th:text="${p.banco} ?: '—'">Caixa</td>
+                    <td class="text-end text-nowrap" th:with="v=${honorarios[p.id]}">
+                        <span th:if="${v == null or (v.original == null and !v.continuacao)}">—</span>
+                        <span th:unless="${v == null or (v.original == null and !v.continuacao)}">
+                            <span th:if="${v.original != null}" th:text="${#numbers.formatCurrency(v.original)}">R$ 500,00</span>
+                            <span class="badge" th:classappend="${p.situacaoHonorario.classeBadge}"
+                                  th:text="${p.situacaoHonorario.rotulo}">A receber</span>
+                        </span>
+                    </td>
+                    <td class="text-end text-nowrap" sec:authorize="hasAuthority('REPASSES_VISUALIZAR')"
+                        th:text="${p.totalRepasse != null} ? ${#numbers.formatCurrency(p.totalRepasse)} : '—'">—</td>
+                    <td>
+                        <span class="badge" th:classappend="${p.status.classeBadge}" th:text="${p.status.rotulo}">Recebeu</span>
+                    </td>
+                    <td class="text-end">
+                        <a class="btn btn-sm btn-outline-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')"
+                           th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}">
+                            <i class="bi bi-pencil"></i> Abrir
+                        </a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body" th:if="${#lists.isEmpty(pagamentos)}">
+            <p class="mb-0">Este cliente ainda não tem pagamento na agenda.</p>
         </div>
     </div>
 

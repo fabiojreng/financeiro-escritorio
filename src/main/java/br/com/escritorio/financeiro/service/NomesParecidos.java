@@ -18,6 +18,14 @@ final class NomesParecidos {
      * Verdadeiro quando um nome é o outro com palavras a mais no fim, e o mais curto já tem nome e
      * sobrenomes suficientes para não juntar pessoas diferentes.
      */
+    /** Mesmo nome, ou um nome só acrescenta sobrenome ao outro. */
+    static boolean mesmaPessoa(String a, String b) {
+        if (comparavel(a).equals(comparavel(b))) {
+            return true;
+        }
+        return umCompletaOOutro(a, b);
+    }
+
     static boolean umCompletaOOutro(String a, String b) {
         String menor = comparavel(a);
         String maior = comparavel(b);
