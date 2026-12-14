@@ -18,8 +18,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.text.Collator;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -109,26 +112,45 @@ final class AgendaPagamentosExcel {
     }
 
     /**
-     * Pagamentos do mesmo cliente juntos, do mais antigo ao mais novo, para a impressão acompanhar
-     * o histórico. Pessoas diferentes com o mesmo nome não se misturam. A lista na tela continua por dia.
+     * Pagamentos do mesmo cliente juntos, do mais antigo ao mais novo. Os blocos seguem a data mais
+     * antiga de cada cliente no período, não o alfabeto. Pessoas diferentes com o mesmo nome não se
+     * misturam. A lista na tela continua por dia.
      */
     static List<PagamentoAgendado> porCliente(List<PagamentoAgendado> pagamentos) {
         Collator nomes = Collator.getInstance(Locale.of("pt", "BR"));
         nomes.setStrength(Collator.PRIMARY);
-        return pagamentos.stream()
-                .sorted(Comparator
-                        .comparing((PagamentoAgendado p) -> p.getCliente().getNome(), nomes)
-                        .thenComparing(p -> p.getCliente().getId(), Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparingInt(p -> semId(p.getCliente()))
-                        .thenComparing(PagamentoAgendado::getDataRecebimento,
-                                Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(PagamentoAgendado::getId, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+        Map<Object, List<PagamentoAgendado>> grupos = new LinkedHashMap<>();
+        for (PagamentoAgendado pagamento : pagamentos) {
+            grupos.computeIfAbsent(chaveCliente(pagamento.getCliente()), chave -> new ArrayList<>()).add(pagamento);
+        }
+        Comparator<PagamentoAgendado> porData = Comparator
+                .comparing(PagamentoAgendado::getDataRecebimento, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(PagamentoAgendado::getId, Comparator.nullsLast(Comparator.naturalOrder()));
+        List<List<PagamentoAgendado>> blocos = new ArrayList<>();
+        for (List<PagamentoAgendado> grupo : grupos.values()) {
+            grupo.sort(porData);
+            blocos.add(grupo);
+        }
+        blocos.sort(Comparator
+                .comparing((List<PagamentoAgendado> bloco) -> dataMaisAntiga(bloco),
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(bloco -> bloco.get(0).getCliente().getNome(), nomes)
+                .thenComparing(bloco -> bloco.get(0).getCliente().getId(),
+                        Comparator.nullsLast(Comparator.naturalOrder())));
+        List<PagamentoAgendado> ordenados = new ArrayList<>();
+        for (List<PagamentoAgendado> bloco : blocos) {
+            ordenados.addAll(bloco);
+        }
+        return ordenados;
     }
 
-    /** Cliente ainda sem id (só em teste) fica no próprio grupo, sem se juntar a outro homônimo. */
-    private static int semId(Cliente cliente) {
-        return cliente.getId() == null ? System.identityHashCode(cliente) : 0;
+    /** Cliente com id; sem id (só em teste) fica no próprio grupo, sem se juntar a outro homônimo. */
+    private static Object chaveCliente(Cliente cliente) {
+        return cliente.getId() != null ? cliente.getId() : System.identityHashCode(cliente);
+    }
+
+    private static LocalDate dataMaisAntiga(List<PagamentoAgendado> bloco) {
+        return bloco.isEmpty() ? null : bloco.get(0).getDataRecebimento();
     }
 
     /** Largura de cada coluna pelo maior conteúdo, limitada à máxima, mas nunca menor que o cabeçalho. */
