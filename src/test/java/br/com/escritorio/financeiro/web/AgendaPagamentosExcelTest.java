@@ -65,7 +65,8 @@ class AgendaPagamentosExcelTest {
 
             XSSFRow total = aba.getRow(3);
             assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Total (2 pagamentos)");
-            assertThat(total.getCell(5).getCellType()).isEqualTo(CellType.NUMERIC);
+            assertThat(total.getCell(5).getCellFormula()).isEqualTo("SUM(F2:F3)");
+            assertThat(total.getCell(5).getCachedFormulaResultType()).isEqualTo(CellType.NUMERIC);
             assertThat(total.getCell(5).getNumericCellValue()).isEqualTo(2300.50);
 
             assertThat(aba.getTables()).singleElement().satisfies((XSSFTable tabela) -> {
@@ -225,7 +226,7 @@ class AgendaPagamentosExcelTest {
     }
 
     @Test
-    void agrupaOsPagamentosDoMesmoClientePelaDataMesmoComDatasCruzadas() throws IOException {
+    void cadaPagamentoFicaNaPropriaLinhaEmOrdemDeData() throws IOException {
         Cliente maria = new Cliente("Maria Silva", LocalDate.of(2026, 10, 1));
         maria.setCpf("11144477735");
         PagamentoAgendado recente = pagamento(maria, LocalDate.of(2026, 10, 20), "900.00");
@@ -237,15 +238,17 @@ class AgendaPagamentosExcelTest {
                 List.of(recente, jose, antigo), Map.of()))) {
             XSSFSheet aba = planilha.getSheet(AgendaPagamentosExcel.ABA);
             assertThat(aba.getRow(1).getCell(0).getStringCellValue()).isEqualTo("MARIA SILVA");
-            assertThat(aba.getRow(1).getCell(3).getStringCellValue())
-                    .isEqualTo("1. 10/10/2026\n2. 20/10/2026");
-            assertThat(aba.getRow(1).getCell(4).getStringCellValue()).isEqualTo("Salário-maternidade");
-            assertThat(aba.getRow(1).getCell(5).getStringCellValue()).isEqualTo("1. 1.500,00\n2. 900,00");
+            assertThat(aba.getRow(1).getCell(3).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(LocalDate.of(2026, 10, 10));
+            assertThat(aba.getRow(1).getCell(5).getNumericCellValue()).isEqualTo(1500.00);
             assertThat(aba.getRow(2).getCell(0).getStringCellValue()).isEqualTo("JOSÉ SANTOS");
             assertThat(aba.getRow(2).getCell(3).getLocalDateTimeCellValue().toLocalDate())
                     .isEqualTo(LocalDate.of(2026, 10, 15));
-            assertThat(aba.getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total (3 pagamentos)");
-            assertThat(aba.getLastRowNum()).isEqualTo(3);
+            assertThat(aba.getRow(3).getCell(0).getStringCellValue()).isEqualTo("MARIA SILVA");
+            assertThat(aba.getRow(3).getCell(3).getLocalDateTimeCellValue().toLocalDate())
+                    .isEqualTo(LocalDate.of(2026, 10, 20));
+            assertThat(aba.getRow(3).getCell(5).getNumericCellValue()).isEqualTo(900.00);
+            assertThat(aba.getRow(4).getCell(0).getStringCellValue()).isEqualTo("Total (3 pagamentos)");
         }
     }
 
