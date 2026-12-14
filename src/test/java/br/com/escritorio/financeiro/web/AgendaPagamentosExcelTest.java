@@ -65,8 +65,7 @@ class AgendaPagamentosExcelTest {
 
             XSSFRow total = aba.getRow(3);
             assertThat(total.getCell(0).getStringCellValue()).isEqualTo("Total (2 pagamentos)");
-            assertThat(total.getCell(5).getCellFormula()).isEqualTo("SUM(F2:F3)");
-            assertThat(total.getCell(5).getCachedFormulaResultType()).isEqualTo(CellType.NUMERIC);
+            assertThat(total.getCell(5).getCellType()).isEqualTo(CellType.NUMERIC);
             assertThat(total.getCell(5).getNumericCellValue()).isEqualTo(2300.50);
 
             assertThat(aba.getTables()).singleElement().satisfies((XSSFTable tabela) -> {
@@ -237,15 +236,16 @@ class AgendaPagamentosExcelTest {
         try (XSSFWorkbook planilha = ler(AgendaPagamentosExcel.gerar("Outubro de 2026",
                 List.of(recente, jose, antigo), Map.of()))) {
             XSSFSheet aba = planilha.getSheet(AgendaPagamentosExcel.ABA);
-            assertThat(nomes(aba)).containsExactly("MARIA SILVA", "MARIA SILVA", "JOSÉ SANTOS");
-            assertThat(aba.getRow(1).getCell(3).getLocalDateTimeCellValue().toLocalDate())
-                    .isEqualTo(LocalDate.of(2026, 10, 10));
+            assertThat(aba.getRow(1).getCell(0).getStringCellValue()).isEqualTo("MARIA SILVA");
+            assertThat(aba.getRow(1).getCell(3).getStringCellValue())
+                    .isEqualTo("1. 10/10/2026\n2. 20/10/2026");
+            assertThat(aba.getRow(1).getCell(4).getStringCellValue()).isEqualTo("Salário-maternidade");
+            assertThat(aba.getRow(1).getCell(5).getStringCellValue()).isEqualTo("1. 1.500,00\n2. 900,00");
+            assertThat(aba.getRow(2).getCell(0).getStringCellValue()).isEqualTo("JOSÉ SANTOS");
             assertThat(aba.getRow(2).getCell(3).getLocalDateTimeCellValue().toLocalDate())
-                    .isEqualTo(LocalDate.of(2026, 10, 20));
-            assertThat(aba.getRow(3).getCell(3).getLocalDateTimeCellValue().toLocalDate())
                     .isEqualTo(LocalDate.of(2026, 10, 15));
-            assertThat(aba.getRow(1).getCell(0).getStringCellValue())
-                    .isEqualTo(aba.getRow(2).getCell(0).getStringCellValue());
+            assertThat(aba.getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total (3 pagamentos)");
+            assertThat(aba.getLastRowNum()).isEqualTo(3);
         }
     }
 
@@ -266,13 +266,6 @@ class AgendaPagamentosExcelTest {
         TipoServico tipo = new TipoServico("Salário-maternidade", null);
         return new PagamentoAgendado(cliente, List.of(responsavel), tipo, data,
                 new BigDecimal(valor), "Caixa Econômica Federal");
-    }
-
-    private static List<String> nomes(XSSFSheet aba) {
-        return List.of(
-                aba.getRow(1).getCell(0).getStringCellValue(),
-                aba.getRow(2).getCell(0).getStringCellValue(),
-                aba.getRow(3).getCell(0).getStringCellValue());
     }
 
     private static PagamentoAgendado pagamento(String nome, String cpf, LocalDate data, String valor,

@@ -11,6 +11,7 @@ public class FiltroPagamentos extends FiltroAgenda {
     private String observacao;
     private Long responsavelId;
     private Long tipoServicoId;
+    private String banco;
     private StatusPagamento status;
     private SituacaoHonorarioPagamento situacaoHonorario;
     private SituacaoRepassePagamento situacaoRepasse;
@@ -45,6 +46,14 @@ public class FiltroPagamentos extends FiltroAgenda {
 
     public void setTipoServicoId(Long tipoServicoId) {
         this.tipoServicoId = tipoServicoId;
+    }
+
+    public String getBanco() {
+        return banco;
+    }
+
+    public void setBanco(String banco) {
+        this.banco = banco;
     }
 
     public StatusPagamento getStatus() {

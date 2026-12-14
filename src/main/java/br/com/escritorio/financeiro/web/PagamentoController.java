@@ -93,6 +93,7 @@ public class PagamentoController {
         model.addAttribute("periodos", PeriodoPagamentos.values());
         model.addAttribute("responsaveis", responsavelService.listar());
         model.addAttribute("tipos", tipoServicoService.listar());
+        model.addAttribute("bancos", pagamentoService.bancos());
         model.addAttribute("statusPagamento", StatusPagamento.values());
         model.addAttribute("urlAtual", Retorno.urlAtual(request));
         model.addAttribute("tituloPeriodo", FiltrosDaAgenda.tituloPeriodo(filtro));

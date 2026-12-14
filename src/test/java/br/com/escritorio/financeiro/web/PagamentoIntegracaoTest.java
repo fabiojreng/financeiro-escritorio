@@ -181,6 +181,20 @@ class PagamentoIntegracaoTest extends IntegracaoTest {
     }
 
     @Test
+    void filtraAAgendaPeloBanco() throws Exception {
+        LocalDate quarta = segunda.plusDays(2);
+        salvarPagamento(quarta, "Cliente Caixa Agenda", "11144477735").setBanco("Caixa Econômica Federal");
+        salvarPagamento(quarta, "Cliente Brasil Agenda", "39053344705").setBanco("Banco do Brasil");
+
+        mvc.perform(agendaNoPeriodo("SEMANA").param("data", segunda.toString()).param("banco", "Caixa Econômica Federal"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsStringIgnoringCase("Cliente Caixa Agenda"),
+                        containsStringIgnoringCase("value=\"Caixa Econômica Federal\" selected"),
+                        not(containsStringIgnoringCase("Cliente Brasil Agenda")))));
+    }
+
+    @Test
     void filtroDeObservacaoIgnoraAcentosEMaiusculasNaAgendaEmHonorariosEEmRepasses() throws Exception {
         LocalDate quarta = segunda.plusDays(2);
         salvarPagamento(quarta, "Cliente Com Observação", "11144477735")

@@ -42,6 +42,7 @@ public interface PagamentoAgendadoRepository extends JpaRepository<PagamentoAgen
               and (:responsavelId is null or exists (
                    select 1 from ResponsavelPagamento x where x.pagamento = p and x.responsavel.id = :responsavelId))
               and (:tipoServicoId is null or t.id = :tipoServicoId)
+              and (:banco = '' or p.banco = :banco)
             order by p.dataRecebimento, lower(c.nome), p.id
             """)
     List<PagamentoAgendado> pesquisar(@Param("inicio") LocalDate inicio,
@@ -51,7 +52,16 @@ public interface PagamentoAgendadoRepository extends JpaRepository<PagamentoAgen
                                       @Param("padraoCpf") String padraoCpf,
                                       @Param("padraoObservacao") String padraoObservacao,
                                       @Param("responsavelId") Long responsavelId,
-                                      @Param("tipoServicoId") Long tipoServicoId);
+                                      @Param("tipoServicoId") Long tipoServicoId,
+                                      @Param("banco") String banco);
+
+    /** Bancos já lançados na agenda, para o filtro. */
+    @Query("""
+            select distinct p.banco from PagamentoAgendado p
+            where p.banco is not null and p.banco <> ''
+            order by p.banco
+            """)
+    List<String> bancosUsados();
 
     /**
      * Pagamentos para a tela e o relatório de honorários. Com {@code somenteComValor} falso, também vêm os

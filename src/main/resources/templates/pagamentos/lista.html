@@ -12,14 +12,14 @@
         <div class="acoes-pagina">
             <div class="btn-group" role="group" aria-label="Navegação entre períodos" th:if="${filtro.periodo.navegavel}">
                 <a class="btn btn-outline-primary"
-                   th:href="@{/agenda-pagamentos(periodo=${filtro.periodo}, data=${dataAnterior}, busca=${filtro.busca}, observacao=${filtro.observacao}, responsavelId=${filtro.responsavelId}, tipoServicoId=${filtro.tipoServicoId}, status=${filtro.status})}">
+                   th:href="@{/agenda-pagamentos(periodo=${filtro.periodo}, data=${dataAnterior}, busca=${filtro.busca}, observacao=${filtro.observacao}, responsavelId=${filtro.responsavelId}, tipoServicoId=${filtro.tipoServicoId}, banco=${filtro.banco}, status=${filtro.status})}">
                     <i class="bi bi-chevron-left"></i> <span th:text="${filtro.periodo.rotuloAnterior}">Semana anterior</span>
                 </a>
                 <a class="btn btn-outline-primary"
-                   th:href="@{/agenda-pagamentos(periodo=${filtro.periodo}, busca=${filtro.busca}, observacao=${filtro.observacao}, responsavelId=${filtro.responsavelId}, tipoServicoId=${filtro.tipoServicoId}, status=${filtro.status})}"
+                   th:href="@{/agenda-pagamentos(periodo=${filtro.periodo}, busca=${filtro.busca}, observacao=${filtro.observacao}, responsavelId=${filtro.responsavelId}, tipoServicoId=${filtro.tipoServicoId}, banco=${filtro.banco}, status=${filtro.status})}"
                    th:text="${filtro.periodo.rotuloAtual}">Semana atual</a>
                 <a class="btn btn-outline-primary"
-                   th:href="@{/agenda-pagamentos(periodo=${filtro.periodo}, data=${dataSeguinte}, busca=${filtro.busca}, observacao=${filtro.observacao}, responsavelId=${filtro.responsavelId}, tipoServicoId=${filtro.tipoServicoId}, status=${filtro.status})}">
+                   th:href="@{/agenda-pagamentos(periodo=${filtro.periodo}, data=${dataSeguinte}, busca=${filtro.busca}, observacao=${filtro.observacao}, responsavelId=${filtro.responsavelId}, tipoServicoId=${filtro.tipoServicoId}, banco=${filtro.banco}, status=${filtro.status})}">
                     <span th:text="${filtro.periodo.rotuloSeguinte}">Próxima semana</span> <i class="bi bi-chevron-right"></i>
                 </a>
             </div>
@@ -102,6 +102,14 @@
                     <option th:each="t : ${tipos}" th:value="${t.id}"
                             th:text="${t.nome} + (${t.ativo} ? '' : ' (inativo)')"
                             th:selected="${t.id == filtro.tipoServicoId}">Salário-maternidade</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <label for="banco" class="form-label">Banco</label>
+                <select id="banco" name="banco" class="form-select">
+                    <option value="">Todos</option>
+                    <option th:each="b : ${bancos}" th:value="${b}" th:text="${b}"
+                            th:selected="${b == filtro.banco}">Caixa Econômica Federal</option>
                 </select>
             </div>
             <div class="col-sm-6 col-lg-2">

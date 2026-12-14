@@ -19,6 +19,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.text.Collator;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -26,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import static br.com.escritorio.financeiro.web.LeiauteImpressaoExcel.ALTURA_LINHA;
 import static br.com.escritorio.financeiro.web.LeiauteImpressaoExcel.LINHA_CABECALHO;
@@ -53,7 +55,8 @@ final class AgendaPagamentosExcel {
     private static final int COLUNA_OBSERVACOES = 7;
     private static final int COLUNA_HONORARIO = 8;
     /** Acima destas larguras (em caracteres) o texto quebra em mais linhas em vez de ser cortado. */
-    private static final int[] LARGURAS_MAXIMAS = {48, 19, 30, 14, 42, 19, 36, 54, 22};
+    private static final int[] LARGURAS_MAXIMAS = {48, 19, 30, 16, 42, 19, 36, 54, 54};
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private AgendaPagamentosExcel() {
     }
@@ -66,31 +69,20 @@ final class AgendaPagamentosExcel {
 
             LeiauteImpressaoExcel.escreverCabecalho(aba, CABECALHO, estilos.base.cabecalho);
 
-            List<PagamentoAgendado> porCliente = porCliente(pagamentos);
-            int[] larguras = larguras(porCliente, valores);
+            List<List<PagamentoAgendado>> blocos = blocos(pagamentos);
+            int[] larguras = larguras(pagamentos, valores);
             int linha = LINHA_CABECALHO + 1;
-            for (PagamentoAgendado pagamento : porCliente) {
-                Row row = aba.createRow(linha++);
-                String honorario = situacaoHonorario(pagamento, valores);
-                int linhasTexto = Math.max(honorario.split("\n").length,
-                        LeiauteImpressaoExcel.linhasNecessarias(larguras, pagamento.getCliente().getNome(), null,
-                                pagamento.getNomesResponsaveis(), null, pagamento.getTipoServico().getNome(), null,
-                                pagamento.getBanco(), pagamento.getObservacoes()));
-                row.setHeightInPoints(ALTURA_LINHA * linhasTexto);
-                boolean pago = honorarioPago(pagamento);
-                CellStyle texto = pago ? estilos.textoPago : estilos.base.texto;
-                texto(row, 0, pagamento.getCliente().getNome(), texto);
-                texto(row, 1, Cpf.formatar(pagamento.getCliente().getCpf()), texto);
-                texto(row, 2, pagamento.getNomesResponsaveis(), texto);
-                data(row, 3, pagamento.getDataRecebimento(), pago ? estilos.dataPago : estilos.base.data);
-                texto(row, 4, pagamento.getTipoServico().getNome(), texto);
-                valor(row, COLUNA_VALOR, pagamento.getValor(), pago ? estilos.valorPago : estilos.base.valor);
-                texto(row, 6, pagamento.getBanco(), texto);
-                texto(row, COLUNA_OBSERVACOES, pagamento.getObservacoes(), texto);
-                texto(row, COLUNA_HONORARIO, honorario, estilos.honorario(pagamento));
+            BigDecimal soma = BigDecimal.ZERO;
+            for (List<PagamentoAgendado> bloco : blocos) {
+                escreverCliente(aba, estilos, larguras, linha++, bloco, valores);
+                for (PagamentoAgendado pagamento : bloco) {
+                    if (pagamento.getValor() != null) {
+                        soma = soma.add(pagamento.getValor());
+                    }
+                }
             }
 
-            escreverTotal(aba, estilos.base, linha, pagamentos.size());
+            escreverTotal(aba, estilos.base, linha, pagamentos.size(), soma);
 
             LeiauteImpressaoExcel.aplicarLarguras(aba, larguras);
             aba.createFreezePane(0, 1);
@@ -112,11 +104,11 @@ final class AgendaPagamentosExcel {
     }
 
     /**
-     * Pagamentos do mesmo cliente juntos, do mais antigo ao mais novo. Os blocos seguem a data mais
+     * Um bloco por cliente, pagamentos do mais antigo ao mais novo. Os blocos seguem a data mais
      * antiga de cada cliente no período, não o alfabeto. Pessoas diferentes com o mesmo nome não se
      * misturam. A lista na tela continua por dia.
      */
-    static List<PagamentoAgendado> porCliente(List<PagamentoAgendado> pagamentos) {
+    static List<List<PagamentoAgendado>> blocos(List<PagamentoAgendado> pagamentos) {
         Collator nomes = Collator.getInstance(Locale.of("pt", "BR"));
         nomes.setStrength(Collator.PRIMARY);
         Map<Object, List<PagamentoAgendado>> grupos = new LinkedHashMap<>();
@@ -137,11 +129,94 @@ final class AgendaPagamentosExcel {
                 .thenComparing(bloco -> bloco.get(0).getCliente().getNome(), nomes)
                 .thenComparing(bloco -> bloco.get(0).getCliente().getId(),
                         Comparator.nullsLast(Comparator.naturalOrder())));
-        List<PagamentoAgendado> ordenados = new ArrayList<>();
-        for (List<PagamentoAgendado> bloco : blocos) {
-            ordenados.addAll(bloco);
+        return blocos;
+    }
+
+    /** Uma linha do cliente. Vários pagamentos do período ficam na mesma linha, numerados na mesma ordem. */
+    private static void escreverCliente(XSSFSheet aba, Estilos estilos, int[] larguras, int linha,
+                                        List<PagamentoAgendado> bloco, Map<Long, ValoresHonorario> valores) {
+        PagamentoAgendado primeiro = bloco.get(0);
+        Row row = aba.createRow(linha);
+        if (bloco.size() == 1) {
+            escreverPagamentoUnico(row, estilos, larguras, primeiro, valores);
+            return;
         }
-        return ordenados;
+        String responsaveis = textoDoBloco(bloco.stream().map(PagamentoAgendado::getNomesResponsaveis).toList(), true);
+        String dias = numerar(bloco.stream()
+                .map(p -> p.getDataRecebimento() == null ? "—" : DATA.format(p.getDataRecebimento())).toList());
+        String beneficios = textoDoBloco(bloco.stream().map(p -> p.getTipoServico().getNome()).toList(), true);
+        String valoresTexto = numerar(bloco.stream()
+                .map(p -> p.getValor() == null ? "—" : MOEDA.format(p.getValor())).toList());
+        String bancos = textoDoBloco(bloco.stream().map(PagamentoAgendado::getBanco).toList(), true);
+        String observacoes = textoDoBloco(bloco.stream().map(PagamentoAgendado::getObservacoes).toList(), false);
+        String honorario = numerar(bloco.stream()
+                .map(p -> situacaoHonorario(p, valores).replace("\n", " · ")).toList());
+        int linhasTexto = LeiauteImpressaoExcel.linhasNecessarias(larguras, primeiro.getCliente().getNome(), null,
+                responsaveis, dias, beneficios, valoresTexto, bancos, observacoes, honorario);
+        row.setHeightInPoints(ALTURA_LINHA * linhasTexto);
+        boolean pago = bloco.stream().allMatch(AgendaPagamentosExcel::honorarioPago);
+        CellStyle texto = pago ? estilos.textoPago : estilos.base.texto;
+        texto(row, 0, primeiro.getCliente().getNome(), texto);
+        texto(row, 1, Cpf.formatar(primeiro.getCliente().getCpf()), texto);
+        texto(row, 2, responsaveis, texto);
+        texto(row, 3, dias, texto);
+        texto(row, 4, beneficios, texto);
+        texto(row, COLUNA_VALOR, valoresTexto, pago ? estilos.textoPago : estilos.base.texto);
+        texto(row, 6, bancos, texto);
+        texto(row, COLUNA_OBSERVACOES, observacoes, texto);
+        texto(row, COLUNA_HONORARIO, honorario, estilos.honorarioDoGrupo(bloco));
+    }
+
+    private static void escreverPagamentoUnico(Row row, Estilos estilos, int[] larguras, PagamentoAgendado pagamento,
+                                                Map<Long, ValoresHonorario> valores) {
+        String honorario = situacaoHonorario(pagamento, valores);
+        int linhasTexto = Math.max(honorario.split("\n").length,
+                LeiauteImpressaoExcel.linhasNecessarias(larguras, pagamento.getCliente().getNome(), null,
+                        pagamento.getNomesResponsaveis(), null, pagamento.getTipoServico().getNome(), null,
+                        pagamento.getBanco(), pagamento.getObservacoes()));
+        row.setHeightInPoints(ALTURA_LINHA * linhasTexto);
+        boolean pago = honorarioPago(pagamento);
+        CellStyle texto = pago ? estilos.textoPago : estilos.base.texto;
+        texto(row, 0, pagamento.getCliente().getNome(), texto);
+        texto(row, 1, Cpf.formatar(pagamento.getCliente().getCpf()), texto);
+        texto(row, 2, pagamento.getNomesResponsaveis(), texto);
+        data(row, 3, pagamento.getDataRecebimento(), pago ? estilos.dataPago : estilos.base.data);
+        texto(row, 4, pagamento.getTipoServico().getNome(), texto);
+        valor(row, COLUNA_VALOR, pagamento.getValor(), pago ? estilos.valorPago : estilos.base.valor);
+        texto(row, 6, pagamento.getBanco(), texto);
+        texto(row, COLUNA_OBSERVACOES, pagamento.getObservacoes(), texto);
+        texto(row, COLUNA_HONORARIO, honorario, estilos.honorario(pagamento));
+    }
+
+    /** Se todos os textos são iguais, mostra uma vez. Senão, numera na ordem dos pagamentos. */
+    private static String textoDoBloco(List<String> textos, boolean repetidoViraUm) {
+        if (repetidoViraUm && iguais(textos)) {
+            String unico = textos.get(0);
+            return unico == null || unico.isBlank() ? null : unico;
+        }
+        return numerar(textos);
+    }
+
+    private static String numerar(List<String> textos) {
+        StringBuilder saida = new StringBuilder();
+        for (int i = 0; i < textos.size(); i++) {
+            if (i > 0) {
+                saida.append('\n');
+            }
+            String texto = textos.get(i);
+            saida.append(i + 1).append(". ").append(texto == null || texto.isBlank() ? "—" : texto.trim());
+        }
+        return saida.toString();
+    }
+
+    private static boolean iguais(List<String> textos) {
+        String primeiro = textos.get(0) == null ? "" : textos.get(0).trim();
+        for (String texto : textos) {
+            if (!Objects.equals(primeiro, texto == null ? "" : texto.trim())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Cliente com id; sem id (só em teste) fica no próprio grupo, sem se juntar a outro homônimo. */
@@ -161,12 +236,12 @@ final class AgendaPagamentosExcel {
             ajustar(larguras, 0, p.getCliente().getNome());
             ajustar(larguras, 1, Cpf.formatar(p.getCliente().getCpf()));
             ajustar(larguras, 2, p.getNomesResponsaveis());
-            ajustar(larguras, 3, "00/00/0000");
+            ajustar(larguras, 3, "1. 00/00/0000");
             ajustar(larguras, 4, p.getTipoServico().getNome());
             ajustar(larguras, COLUNA_VALOR, p.getValor() == null ? null : MOEDA.format(p.getValor()));
             ajustar(larguras, 6, p.getBanco());
             ajustar(larguras, COLUNA_OBSERVACOES, p.getObservacoes());
-            for (String parte : situacaoHonorario(p, valores).split("\n")) {
+            for (String parte : situacaoHonorario(p, valores).replace("\n", " · ").split("\n")) {
                 ajustar(larguras, COLUNA_HONORARIO, parte);
             }
             if (p.getValor() != null) {
@@ -179,7 +254,7 @@ final class AgendaPagamentosExcel {
     }
 
     private static void escreverTotal(XSSFSheet aba, LeiauteImpressaoExcel.Estilos estilos, int linha,
-                                      int quantidade) {
+                                      int quantidade, BigDecimal soma) {
         Row row = aba.createRow(linha);
         row.setHeightInPoints(ALTURA_LINHA);
         texto(row, 0, rotuloTotal(quantidade), estilos.totalRotulo);
@@ -188,11 +263,7 @@ final class AgendaPagamentosExcel {
         }
         Cell celularValor = row.createCell(COLUNA_VALOR);
         celularValor.setCellStyle(estilos.totalValor);
-        if (quantidade > 0) {
-            celularValor.setCellFormula("SUM(F2:F" + linha + ")");
-        } else {
-            celularValor.setCellValue(0);
-        }
+        celularValor.setCellValue(soma.doubleValue());
         for (int i = COLUNA_VALOR + 1; i < CABECALHO.size(); i++) {
             row.createCell(i).setCellStyle(estilos.totalRotulo);
         }
@@ -268,6 +339,17 @@ final class AgendaPagamentosExcel {
             return pagamento.getValorHonorario() == null && !pagamento.isContinuacao()
                     ? semHonorario
                     : honorarios.get(pagamento.getSituacaoHonorario());
+        }
+
+        /** Vários pagamentos na mesma célula: a cor só vale quando todos estão na mesma situação. */
+        CellStyle honorarioDoGrupo(List<PagamentoAgendado> bloco) {
+            CellStyle estilo = honorario(bloco.get(0));
+            for (PagamentoAgendado pagamento : bloco) {
+                if (honorario(pagamento) != estilo) {
+                    return base.texto;
+                }
+            }
+            return estilo;
         }
     }
 }

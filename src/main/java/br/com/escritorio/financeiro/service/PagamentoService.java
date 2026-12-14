@@ -97,7 +97,12 @@ public class PagamentoService {
                 : List.of(filtro.getStatus());
         return new AgendaPagamentos(pagamentoRepository.pesquisar(filtro.getInicio(), filtro.getFim(), status,
                 criterio.padraoCliente, criterio.padraoCpf, criterio.padraoObservacao, filtro.getResponsavelId(),
-                filtro.getTipoServicoId()));
+                filtro.getTipoServicoId(), banco(filtro.getBanco())));
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> bancos() {
+        return pagamentoRepository.bancosUsados();
     }
 
     @Transactional(readOnly = true)
@@ -162,7 +167,7 @@ public class PagamentoService {
                 ? Arrays.asList(StatusPagamento.values()) : List.of(statusFiltro);
         return new AgendaPagamentos(pagamentoRepository.pesquisar(filtro.getInicioEfetivo(), filtro.getFimEfetivo(),
                 status, criterio.padraoCliente, criterio.padraoCpf, criterio.padraoObservacao,
-                filtro.getResponsavelId(), filtro.getTipoServicoId()));
+                filtro.getResponsavelId(), filtro.getTipoServicoId(), ""));
     }
 
     @Transactional(readOnly = true)
@@ -932,6 +937,10 @@ public class PagamentoService {
 
     private static String descricaoStatus(StatusPagamento de, StatusPagamento para) {
         return "recebimento de " + de.getRotulo() + " para " + para.getRotulo();
+    }
+
+    private static String banco(String banco) {
+        return banco == null ? "" : banco.trim();
     }
 
     private static CriterioBusca criterio(String busca, String observacao) {
