@@ -125,7 +125,8 @@ public class HonorarioService {
                 .filter(n -> n.getSituacao() == SituacaoNegociacao.SUBSTITUIDA)
                 .toList();
         int quantidadeAtivas = (int) parcelas.stream().filter(ParcelaHonorario::isAtiva).count();
-        return new DetalheHonorario(pagamento, ValoresHonorario.de(pagamento, ativa, recebido, quantidadeAtivas),
+        return new DetalheHonorario(pagamento, ValoresHonorario.de(pagamento, ativa, recebido, quantidadeAtivas,
+                !continuacoes.isEmpty()),
                 ativa, comRecebimentos, anteriores, abatimentos(pagamento, continuacoes),
                 auditoriaService.historico(PagamentoService.ENTIDADE, pagamentoId));
     }
@@ -335,7 +336,7 @@ public class HonorarioService {
             atualizarSituacao(origem, ativa, parcelas, recebido, filhos);
         }
         int quantidadeAtivas = (int) parcelas.stream().filter(ParcelaHonorario::isAtiva).count();
-        return ValoresHonorario.de(origem, ativa, recebido, quantidadeAtivas);
+        return ValoresHonorario.de(origem, ativa, recebido, quantidadeAtivas, !filhos.isEmpty());
     }
 
     private record ContextoHonorario(Map<Long, NegociacaoHonorario> ativas,

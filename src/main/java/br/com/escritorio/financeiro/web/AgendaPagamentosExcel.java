@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.text.Collator;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -48,8 +49,9 @@ final class AgendaPagamentosExcel {
     private static final int COLUNA_VALOR = 5;
     private static final int COLUNA_OBSERVACOES = 7;
     private static final int COLUNA_HONORARIO = 8;
+    private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     /** Acima destas larguras (em caracteres) o texto quebra em mais linhas em vez de ser cortado. */
-    private static final int[] LARGURAS_MAXIMAS = {48, 19, 30, 14, 42, 19, 36, 54, 22};
+    private static final int[] LARGURAS_MAXIMAS = {48, 19, 30, 14, 42, 19, 36, 54, 44};
 
     private AgendaPagamentosExcel() {
     }
@@ -106,10 +108,9 @@ final class AgendaPagamentosExcel {
     private static void escreverPagamento(Row row, Estilos estilos, int[] larguras, PagamentoAgendado pagamento,
                                           Map<Long, ValoresHonorario> valores) {
         String honorario = situacaoHonorario(pagamento, valores);
-        int linhasTexto = Math.max(honorario.split("\n").length,
-                LeiauteImpressaoExcel.linhasNecessarias(larguras, pagamento.getCliente().getNome(), null,
-                        pagamento.getNomesResponsaveis(), null, pagamento.getTipoServico().getNome(), null,
-                        pagamento.getBanco(), pagamento.getObservacoes()));
+        int linhasTexto = LeiauteImpressaoExcel.linhasNecessarias(larguras, pagamento.getCliente().getNome(), null,
+                pagamento.getNomesResponsaveis(), null, pagamento.getTipoServico().getNome(), null,
+                pagamento.getBanco(), pagamento.getObservacoes(), honorario);
         row.setHeightInPoints(ALTURA_LINHA * linhasTexto);
         boolean pago = honorarioPago(pagamento);
         CellStyle texto = pago ? estilos.textoPago : estilos.base.texto;
@@ -170,23 +171,15 @@ final class AgendaPagamentosExcel {
     }
 
     /**
-     * Se a cliente já quitou o honorário com o escritório; sem valor lançado, ainda não há o que cobrar.
-     * No "Parcial", as linhas seguintes mostram quanto já foi pago e quanto falta. O pagamento que continua
-     * outro honorário mostra a situação da dívida, o que foi pago neste crédito e o que falta no acordo,
-     * sem a data do pagamento de origem.
+     * Sem valor lançado, ainda não há o que cobrar. No "Parcial" e no pagamento que continua outro
+     * honorário, as linhas seguintes separam o valor total, o que foi pago naquele pagamento e quanto
+     * ainda falta quitar do acordo.
      */
     static String situacaoHonorario(PagamentoAgendado pagamento, Map<Long, ValoresHonorario> valores) {
         String rotulo = pagamento.getSituacaoHonorario().getRotulo();
         if (pagamento.isContinuacao()) {
-            ValoresHonorario v = pagamento.getId() == null ? null : valores.get(pagamento.getId());
-            StringBuilder texto = new StringBuilder(rotulo);
-            if (pagamento.getValorHonorarioPago() != null) {
-                texto.append("\nPago R$ ").append(MOEDA.format(pagamento.getValorHonorarioPago()));
-            }
-            if (v != null && v.saldoAcordo() != null && v.saldoAcordo().signum() > 0) {
-                texto.append("\nFalta R$ ").append(MOEDA.format(v.saldoAcordo()));
-            }
-            return texto.toString();
+            ValoresHonorario v = valorDe(pagamento, valores);
+            return v == null ? rotulo : rotulo + resumo(v);
         }
         if (pagamento.getValorHonorario() == null) {
             return SEM_HONORARIO;
@@ -194,11 +187,39 @@ final class AgendaPagamentosExcel {
         if (pagamento.getSituacaoHonorario() != SituacaoHonorarioPagamento.PARCIAL) {
             return rotulo;
         }
-        ValoresHonorario v = pagamento.getId() == null ? null : valores.get(pagamento.getId());
+        ValoresHonorario v = valorDe(pagamento, valores);
         if (v == null) {
             v = ValoresHonorario.de(pagamento, null, CalculoHonorarios.pagoDoLancamento(pagamento), 0);
         }
-        return rotulo + "\nPago R$ " + MOEDA.format(v.recebido()) + "\nFalta R$ " + MOEDA.format(v.saldo());
+        return rotulo + resumo(v);
+    }
+
+    private static ValoresHonorario valorDe(PagamentoAgendado pagamento, Map<Long, ValoresHonorario> valores) {
+        if (pagamento.getId() == null || valores == null) {
+            return null;
+        }
+        return valores.get(pagamento.getId());
+    }
+
+    /** Valor total, o que entrou neste pagamento e o saldo que ainda falta quitar. */
+    private static String resumo(ValoresHonorario v) {
+        StringBuilder texto = new StringBuilder();
+        if (v.totalDevido() != null) {
+            texto.append("\nValor total R$ ").append(MOEDA.format(v.totalDevido()));
+        }
+        BigDecimal neste = v.pagoNeste() == null ? BigDecimal.ZERO : v.pagoNeste();
+        texto.append("\nPago neste pagamento R$ ").append(MOEDA.format(neste));
+        if (v.faltaQuitar() != null) {
+            texto.append("\nFalta quitar R$ ").append(MOEDA.format(v.faltaQuitar()));
+        }
+        if (v.totalDevido() != null && v.pagoNeste() != null && v.faltaQuitar() != null
+                && v.pagoNeste().add(v.faltaQuitar()).compareTo(v.totalDevido()) != 0) {
+            texto.append("\nO saldo desconta tudo o que já foi pago deste honorário.");
+        }
+        if (v.continuacao() && v.dataOrigem() != null) {
+            texto.append("\nHonorário de ").append(DATA.format(v.dataOrigem()));
+        }
+        return texto.toString();
     }
 
     /** Honorário lançado (ou acordo continuado) que a cliente já quitou com o escritório. */

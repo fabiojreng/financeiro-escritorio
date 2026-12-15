@@ -195,9 +195,10 @@ class AgendaPagamentosExcelTest {
             XSSFRow linha = aba.getRow(1);
 
             assertThat(textoEFundo(linha, coluna))
-                    .containsExactly("Parcial\nPago R$ 200,00\nFalta R$ 300,00", "DDEBF7");
+                    .containsExactly("Parcial\nValor total R$ 500,00\nPago neste pagamento R$ 200,00\nFalta quitar R$ 300,00",
+                            "DDEBF7");
             assertThat(linha.getCell(coluna).getCellStyle().getWrapText()).isTrue();
-            assertThat(linha.getHeightInPoints()).isGreaterThanOrEqualTo(3 * 21f);
+            assertThat(linha.getHeightInPoints()).isGreaterThanOrEqualTo(4 * 21f);
         }
     }
 

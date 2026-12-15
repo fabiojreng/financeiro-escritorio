@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.containsStringIgnoringCase;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -107,11 +108,30 @@ class HonorarioContinuidadeIntegracaoTest extends IntegracaoTest {
         assertThat(origemAtual.getSituacaoHonorario()).isEqualTo(SituacaoHonorarioPagamento.PARCIAL);
         assertThat(honorarioService.totalRecebido(origem.getId())).isEqualByComparingTo("950.00");
 
+        mvc.perform(get("/agenda-pagamentos").param("periodo", "DIA").param("data", outubro.toString())
+                        .with(operador()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsStringIgnoringCase("Valor total")))
+                .andExpect(content().string(containsStringIgnoringCase("Pago neste pagamento")))
+                .andExpect(content().string(containsStringIgnoringCase("Falta quitar")))
+                .andExpect(content().string(containsString("1.800,00")))
+                .andExpect(content().string(containsString("450,00")))
+                .andExpect(content().string(containsString("850,00")))
+                .andExpect(content().string(containsStringIgnoringCase(
+                        "O saldo desconta tudo o que já foi pago deste honorário.")));
+
         mvc.perform(get("/agenda-pagamentos").param("periodo", "DIA").param("data", novembro.toString())
                         .with(operador()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsStringIgnoringCase("Continua")))
-                .andExpect(content().string(containsStringIgnoringCase("Pago neste crédito")));
+                .andExpect(content().string(containsStringIgnoringCase("Valor total")))
+                .andExpect(content().string(containsStringIgnoringCase("Pago neste pagamento")))
+                .andExpect(content().string(containsStringIgnoringCase("Falta quitar")))
+                .andExpect(content().string(containsStringIgnoringCase("Honorário de")))
+                .andExpect(content().string(containsString("1.800,00")))
+                .andExpect(content().string(containsString("500,00")))
+                .andExpect(content().string(containsString("850,00")))
+                .andExpect(content().string(containsStringIgnoringCase(
+                        "O saldo desconta tudo o que já foi pago deste honorário.")));
 
         LocalDate dezembro = novembro.plusMonths(1);
         mvc.perform(novoPagamento("Maria Continuidade", CPF, dezembro, "2000,00")
