@@ -5,10 +5,10 @@
 <body>
 <section th:fragment="conteudo">
     <div class="barra-voltar">
-        <a th:replace="~{fragmentos/pagina :: voltar(@{/agenda-pagamentos(data=${form.dataRecebimento})})}"></a>
+        <a th:replace="~{fragmentos/pagina :: voltar(${urlVoltar})}"></a>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a th:href="@{/agenda-pagamentos}">Agenda de pagamentos</a></li>
+                <li class="breadcrumb-item"><a th:href="${urlVoltar}">Agenda de pagamentos</a></li>
                 <li class="breadcrumb-item active" aria-current="page"
                     th:text="${form.novo} ? 'Lançar pagamento' : 'Editar pagamento'">Pagamento</li>
             </ol>
@@ -24,6 +24,7 @@
 
     <form th:object="${form}" method="post" novalidate
           th:action="${form.novo} ? @{/agenda-pagamentos} : @{/agenda-pagamentos/{id}(id=${form.id})}">
+        <input type="hidden" name="voltar" th:if="${voltar != null}" th:value="${voltar}">
 
         <div class="alert alert-danger" role="alert" th:if="${#fields.hasGlobalErrors()}">
             <p class="mb-0" th:each="mensagem : ${#fields.globalErrors()}" th:text="${mensagem}">Erro</p>
@@ -361,7 +362,7 @@
                     title="Salva este pagamento e abre um formulário em branco no mesmo dia">
                 <i class="bi bi-plus-lg"></i> Salvar e lançar outro
             </button>
-            <a th:href="@{/agenda-pagamentos(data=${form.dataRecebimento})}" class="btn btn-outline-secondary">Cancelar</a>
+            <a th:href="${urlVoltar}" class="btn btn-outline-secondary">Cancelar</a>
         </div>
     </form>
 
@@ -376,6 +377,7 @@
                   class="d-flex flex-wrap align-items-end gap-2"
                   data-confirmar-titulo="Excluir este pagamento?"
                   data-confirmar="Ele sai da agenda e não pode ser recuperado. Fica apenas o registro na auditoria, com o motivo informado.">
+                <input type="hidden" name="voltar" th:if="${voltar != null}" th:value="${voltar}">
                 <div class="flex-grow-1">
                     <label class="form-label small mb-1" for="motivoExclusao">
                         Use só para pagamento lançado por engano ou em duplicidade. Motivo:

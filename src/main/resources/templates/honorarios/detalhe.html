@@ -6,7 +6,7 @@
 <section th:fragment="conteudo" th:with="d=${detalhe}, p=${detalhe.pagamento}, v=${detalhe.valores},
                                         podeEditar=${#authorization.expression('hasAuthority(''HONORARIOS_EDITAR'')')}">
     <div class="barra-voltar">
-        <a th:replace="~{fragmentos/pagina :: voltar(@{/honorarios})}"></a>
+        <a th:replace="~{fragmentos/pagina :: voltar(${urlVoltar})}"></a>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a th:href="@{/honorarios}">Honorários</a></li>

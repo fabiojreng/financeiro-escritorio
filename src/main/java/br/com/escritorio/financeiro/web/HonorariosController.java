@@ -103,11 +103,17 @@ public class HonorariosController {
     }
 
     @GetMapping("/{id}")
-    public String detalhe(@PathVariable Long id, Model model) {
+    public String detalhe(@PathVariable Long id, @RequestParam(required = false) String voltar,
+                          Model model, RedirectAttributes redirect) {
         PagamentoAgendado pagamento = pagamentoService.buscar(id);
+        String voltarSeguro = Retorno.seguro(voltar, null);
         if (pagamento.isContinuacao()) {
+            if (voltarSeguro != null) {
+                redirect.addAttribute("voltar", voltarSeguro);
+            }
             return "redirect:/honorarios/" + pagamento.getHonorarioOrigem().getId();
         }
+        model.addAttribute("urlVoltar", Retorno.seguro(voltar, "/honorarios"));
         model.addAttribute("detalhe", honorarioService.detalhe(id));
         model.addAttribute("hoje", honorarioService.hoje());
         model.addAttribute("recebimentoForm", recebimentoPadrao());

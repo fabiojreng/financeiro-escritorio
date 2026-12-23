@@ -27,7 +27,7 @@
                sec:authorize="hasAuthority('AGENDA_EXPORTAR')">
                 <i class="bi bi-file-earmark-excel"></i> Exportar Excel
             </a>
-            <a th:href="@{/agenda-pagamentos/novo}" class="btn btn-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')">
+            <a th:href="@{/agenda-pagamentos/novo(voltar=${urlAtual})}" class="btn btn-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')">
                 <i class="bi bi-plus-lg"></i> Lançar pagamento
             </a>
         </div>
@@ -202,7 +202,7 @@
                 <tr th:each="p : ${agenda.pagamentos}" class="linha-situacao"
                     th:classappend="${p.status.classeBadge} + (${p.dataRecebimento == hoje and p.status.name() != 'RECEBIDO'} ? ' table-warning' : '')">
                     <td>
-                        <a th:if="${podeVerCliente}" th:href="@{/clientes/{id}(id=${p.cliente.id})}" th:text="${p.cliente.nome}">Maria</a>
+                        <a th:if="${podeVerCliente}" th:href="@{/clientes/{id}(id=${p.cliente.id}, voltar=${urlAtual})}" th:text="${p.cliente.nome}">Maria</a>
                         <span th:unless="${podeVerCliente}" th:text="${p.cliente.nome}">Maria</span>
                         <div class="small text-body-secondary text-nowrap" th:text="${p.cliente.cpfFormatado}">529.982.247-25</div>
                         <div th:replace="~{fragmentos/observacao :: texto(${p.observacoes})}"></div>
@@ -234,7 +234,7 @@
                     <td>
                         <span th:if="${p.valorHonorario == null and !p.continuacao}" class="badge selo-neutro">Sem honorário</span>
                         <a th:if="${(p.valorHonorario != null or p.continuacao) and podeVerHonorario}"
-                           th:href="@{/honorarios/{id}(id=${p.continuacao} ? ${p.honorarioOrigem.id} : ${p.id})}"
+                           th:href="@{/honorarios/{id}(id=${p.continuacao} ? ${p.honorarioOrigem.id} : ${p.id}, voltar=${urlAtual})}"
                            class="badge text-decoration-none" th:classappend="${p.situacaoHonorario.classeBadge}"
                            th:text="${p.situacaoHonorario.rotulo}" title="Ver o honorário deste pagamento">A receber</a>
                         <span th:if="${(p.valorHonorario != null or p.continuacao) and !podeVerHonorario}" class="badge"
@@ -269,7 +269,7 @@
                         </div>
                     </td>
                     <td class="text-end text-nowrap" th:if="${podeEditar}">
-                        <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}" class="btn btn-sm btn-outline-primary">
+                        <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-pencil"></i> Editar
                         </a>
                     </td>

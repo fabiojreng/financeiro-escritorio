@@ -92,8 +92,9 @@ public class ClienteController {
     }
 
     @GetMapping("/{id}")
-    public String detalhar(@PathVariable Long id, Model model) {
+    public String detalhar(@PathVariable Long id, @RequestParam(required = false) String voltar, Model model) {
         List<PagamentoAgendado> pagamentos = pagamentoService.listarPorCliente(id);
+        model.addAttribute("urlVoltar", Retorno.seguro(voltar, "/clientes"));
         model.addAttribute("cliente", clienteService.buscar(id));
         model.addAttribute("pagamentos", pagamentos);
         model.addAttribute("honorarios", honorarioService.valoresPorPagamento(pagamentos));

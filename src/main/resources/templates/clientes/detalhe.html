@@ -5,7 +5,7 @@
 <body>
 <section th:fragment="conteudo">
     <div class="barra-voltar">
-        <a th:replace="~{fragmentos/pagina :: voltar(@{/clientes})}"></a>
+        <a th:replace="~{fragmentos/pagina :: voltar(${urlVoltar})}"></a>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a th:href="@{/clientes}">Clientes</a></li>

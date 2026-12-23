@@ -483,8 +483,8 @@ class PagamentoIntegracaoTest extends IntegracaoTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
                         containsStringIgnoringCase("<th>Honorário</th>"),
-                        containsStringIgnoringCase("href=\"/honorarios/" + quitado.getId() + "\""),
-                        containsStringIgnoringCase("href=\"/honorarios/" + aReceber.getId() + "\""),
+                        containsStringIgnoringCase("href=\"/honorarios/" + quitado.getId() + "?voltar="),
+                        containsStringIgnoringCase("href=\"/honorarios/" + aReceber.getId() + "?voltar="),
                         containsStringIgnoringCase(">Recebido</a>"),
                         containsStringIgnoringCase(">A receber</a>"),
                         containsStringIgnoringCase(">Sem honorário</span>"),

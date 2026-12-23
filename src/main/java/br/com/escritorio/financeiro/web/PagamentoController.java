@@ -134,62 +134,70 @@ public class PagamentoController {
     @GetMapping("/novo")
     public String novo(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
                        @RequestParam(required = false) Long clienteId,
-                       @RequestParam(required = false) Long tipoServicoId, Model model) {
-        return exibirFormulario(pagamentoService.novoFormulario(data, clienteId, tipoServicoId), model);
+                       @RequestParam(required = false) Long tipoServicoId,
+                       @RequestParam(required = false) String voltar, Model model) {
+        return exibirFormulario(pagamentoService.novoFormulario(data, clienteId, tipoServicoId), voltar, model);
     }
 
     @PostMapping
     public String criar(@Valid @ModelAttribute("form") PagamentoForm form, BindingResult resultado,
-                        @RequestParam(required = false) String acao, Authentication auth, Model model,
-                        RedirectAttributes redirect) {
+                        @RequestParam(required = false) String acao,
+                        @RequestParam(required = false) String voltar,
+                        Authentication auth, Model model, RedirectAttributes redirect) {
         if (resultado.hasErrors()) {
-            return exibirFormulario(form, model);
+            return exibirFormulario(form, voltar, model);
         }
         try {
             PagamentoAgendado pagamento = pagamentoService.criar(form, podeLancarHonorario(auth));
-            return depoisDeSalvar(pagamento, "lançado", acao, redirect);
+            return depoisDeSalvar(pagamento, "lançado", acao, voltar, redirect);
         } catch (RegraNegocioException e) {
             ErrosFormulario.rejeitar(resultado, e);
-            return exibirFormulario(form, model);
+            return exibirFormulario(form, voltar, model);
         }
     }
 
     @GetMapping("/{id}/editar")
-    public String editar(@PathVariable Long id, Model model) {
-        return exibirFormulario(PagamentoForm.de(pagamentoService.buscar(id)), model);
+    public String editar(@PathVariable Long id, @RequestParam(required = false) String voltar, Model model) {
+        return exibirFormulario(PagamentoForm.de(pagamentoService.buscar(id)), voltar, model);
     }
 
     @PostMapping("/{id}")
     public String atualizar(@PathVariable Long id, @Valid @ModelAttribute("form") PagamentoForm form,
                             BindingResult resultado, @RequestParam(required = false) String acao,
+                            @RequestParam(required = false) String voltar,
                             Authentication auth, Model model, RedirectAttributes redirect) {
         pagamentoService.buscar(id);
         form.setId(id);
         if (resultado.hasErrors()) {
-            return exibirFormulario(form, model);
+            return exibirFormulario(form, voltar, model);
         }
         try {
             PagamentoAgendado pagamento = pagamentoService.atualizar(id, form, podeLancarHonorario(auth));
-            return depoisDeSalvar(pagamento, "atualizado", acao, redirect);
+            return depoisDeSalvar(pagamento, "atualizado", acao, voltar, redirect);
         } catch (RegraNegocioException e) {
             ErrosFormulario.rejeitar(resultado, e);
-            return exibirFormulario(form, model);
+            return exibirFormulario(form, voltar, model);
         }
     }
 
     /**
-     * Volta para a agenda no dia do pagamento ou, com "Salvar e lançar outro" ({@code acao=novo}), abre um
-     * formulário em branco no mesmo dia para a recepção seguir lançando.
+     * Volta para a agenda (mantendo os filtros de origem, quando informados) ou, com "Salvar e lançar outro"
+     * ({@code acao=novo}), abre um formulário em branco no mesmo dia para a recepção seguir lançando.
      */
-    private static String depoisDeSalvar(PagamentoAgendado pagamento, String feito, String acao,
+    private static String depoisDeSalvar(PagamentoAgendado pagamento, String feito, String acao, String voltar,
                                          RedirectAttributes redirect) {
         String mensagem = "Pagamento de '" + pagamento.getCliente().getNome() + "' " + feito + ".";
+        String voltarSeguro = Retorno.seguro(voltar, null);
         if (ACAO_LANCAR_OUTRO.equals(acao)) {
             redirect.addFlashAttribute("sucesso", mensagem + " Preencha o próximo pagamento.");
-            return "redirect:/agenda-pagamentos/novo?data=" + pagamento.getDataRecebimento();
+            redirect.addAttribute("data", pagamento.getDataRecebimento().toString());
+            if (voltarSeguro != null) {
+                redirect.addAttribute("voltar", voltarSeguro);
+            }
+            return "redirect:/agenda-pagamentos/novo";
         }
         redirect.addFlashAttribute("sucesso", mensagem);
-        return "redirect:/agenda-pagamentos?data=" + pagamento.getDataRecebimento();
+        return "redirect:" + Retorno.seguro(voltar, "/agenda-pagamentos?data=" + pagamento.getDataRecebimento());
     }
 
     @PostMapping("/{id}/status")
@@ -203,21 +211,30 @@ public class PagamentoController {
 
     @PostMapping("/{id}/excluir")
     public String excluir(@PathVariable Long id, @RequestParam(required = false) String motivo,
-                          RedirectAttributes redirect) {
+                          @RequestParam(required = false) String voltar, RedirectAttributes redirect) {
+        String voltarSeguro = Retorno.seguro(voltar, null);
         try {
             PagamentoAgendado pagamento = pagamentoService.excluir(id, motivo);
             redirect.addFlashAttribute("sucesso", "Pagamento de '" + pagamento.getCliente().getNome()
                     + "' excluído. O registro fica na auditoria.");
-            return "redirect:/agenda-pagamentos?data=" + pagamento.getDataRecebimento();
+            return "redirect:" + Retorno.seguro(voltar, "/agenda-pagamentos?data=" + pagamento.getDataRecebimento());
         } catch (RegraNegocioException e) {
             redirect.addFlashAttribute("erro", e.getMessage());
+            if (voltarSeguro != null) {
+                redirect.addAttribute("voltar", voltarSeguro);
+            }
             return "redirect:/agenda-pagamentos/" + id + "/editar";
         }
     }
 
-    private String exibirFormulario(PagamentoForm form, Model model) {
+    private String exibirFormulario(PagamentoForm form, String voltar, Model model) {
         Long tipoAtual = form.getTipoServicoId();
         List<Long> responsaveisAtuais = form.isNovo() ? List.of() : form.getResponsavelIds();
+        String padraoVoltar = form.getDataRecebimento() != null
+                ? "/agenda-pagamentos?data=" + form.getDataRecebimento()
+                : "/agenda-pagamentos";
+        model.addAttribute("voltar", Retorno.seguro(voltar, null));
+        model.addAttribute("urlVoltar", Retorno.seguro(voltar, padraoVoltar));
         model.addAttribute("form", form);
         model.addAttribute("tipos", tipoServicoService.listarParaSelecao(tipoAtual));
         model.addAttribute("responsaveis", responsavelService.listarParaSelecao(responsaveisAtuais));
