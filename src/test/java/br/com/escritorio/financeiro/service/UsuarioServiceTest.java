@@ -110,7 +110,7 @@ class UsuarioServiceTest {
 
     @Test
     void rejeitaSenhaCurta() {
-        assertThatThrownBy(() -> service.criar(form("maria", operador, "1234567", "1234567")))
+        assertThatThrownBy(() -> service.criar(form("maria", operador, "12345", "12345")))
                 .isInstanceOf(RegraNegocioException.class)
                 .extracting("campo").isEqualTo("senha");
     }

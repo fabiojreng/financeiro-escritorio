@@ -19,7 +19,7 @@ import java.util.List;
 public class UsuarioService {
 
     public static final String ENTIDADE = "Usuário";
-    public static final int TAMANHO_MINIMO_SENHA = 8;
+    public static final int TAMANHO_MINIMO_SENHA = 6;
 
     static final String MENSAGEM_ULTIMO_GESTOR =
             "O sistema precisa ter pelo menos um usuário ativo que possa gerenciar usuários.";

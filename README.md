@@ -112,7 +112,7 @@ Não crie tabelas: o Flyway cria tudo na primeira inicialização.
    | `DB_HOST` | Host do Neon (`ep-...neon.tech`, sem `-pooler`) |
    | `DB_NAME` | `neondb` |
    | `DB_USERNAME`, `DB_PASSWORD` | Usuário e senha do Neon |
-   | `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD` | Primeiro administrador (senha forte, mínimo de 8 caracteres) |
+   | `APP_ADMIN_USERNAME`, `APP_ADMIN_PASSWORD` | Primeiro administrador (senha forte, mínimo de 6 caracteres) |
 
 3. Aguarde a primeira publicação (alguns minutos). O endereço fica no topo da página do serviço, no formato `https://financeiro-escritorio.onrender.com`.
 4. Entre com o administrador e, em seguida, **apague `APP_ADMIN_PASSWORD`** em **Environment** no painel do Render.
@@ -150,7 +150,7 @@ O Render e o Neon guardam os dados em servidores nos Estados Unidos. Antes de ca
 
 Não existe cadastro público nem senha padrão. O primeiro administrador é criado na inicialização, só quando o banco ainda não tem nenhum usuário:
 
-1. No `.env`, preencha `APP_ADMIN_USERNAME` e `APP_ADMIN_PASSWORD` (mínimo de 8 caracteres). `APP_ADMIN_NAME` é opcional.
+1. No `.env`, preencha `APP_ADMIN_USERNAME` e `APP_ADMIN_PASSWORD` (mínimo de 6 caracteres). `APP_ADMIN_NAME` é opcional.
 2. Inicie a aplicação. O log mostra `Primeiro administrador '...' criado`.
 3. Entre no sistema com esse usuário e apague `APP_ADMIN_PASSWORD` do `.env`.
 

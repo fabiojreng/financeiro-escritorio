@@ -60,7 +60,7 @@ class AdminInicialRunnerTest {
     void naoCriaComSenhaCurta() {
         when(usuarioRepository.count()).thenReturn(0L);
 
-        runner("admin", "1234567").run(null);
+        runner("admin", "12345").run(null);
 
         verify(usuarioRepository, never()).save(any());
     }

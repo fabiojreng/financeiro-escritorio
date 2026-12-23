@@ -503,7 +503,7 @@ Acesse pela aba **Histórico por cliente** (pesquise o cliente, inclusive inativ
 
 Menu **Administração → Usuários**.
 
-- **Cadastrar**: login (único, sem diferenciar maiúsculas), nome, perfil (*Administrador* ou *Operador*), senha e confirmação. A senha precisa ter **pelo menos 8 caracteres**.
+- **Cadastrar**: login (único, sem diferenciar maiúsculas), nome, perfil (*Administrador* ou *Operador*), senha e confirmação. A senha precisa ter **pelo menos 6 caracteres**.
 - **Editar**: altere login, nome e perfil. Para **redefinir a senha**, preencha a nova senha; deixando em branco, a senha atual é mantida.
 - **Desativar/Ativar**: o usuário desativado não consegue entrar, mas o histórico do que ele fez continua guardado.
 
