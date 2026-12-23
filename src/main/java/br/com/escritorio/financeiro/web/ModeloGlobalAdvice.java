@@ -30,6 +30,11 @@ public class ModeloGlobalAdvice {
         return request.getRequestURI().substring(request.getContextPath().length());
     }
 
+    @ModelAttribute("urlAtual")
+    public String urlAtual(HttpServletRequest request) {
+        return Retorno.urlAtual(request);
+    }
+
     @ModelAttribute("modulo")
     public String modulo(HttpServletRequest request) {
         String caminho = caminhoAtual(request);

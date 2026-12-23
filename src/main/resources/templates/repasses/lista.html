@@ -220,7 +220,7 @@
                         </form>
                     </td>
                     <td class="text-end text-nowrap">
-                        <a th:if="${podeEditarPagamento}" th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}" class="btn btn-sm btn-outline-primary">
+                        <a th:if="${podeEditarPagamento}" th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-pencil"></i> Editar pagamento
                         </a>
                     </td>

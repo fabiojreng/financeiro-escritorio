@@ -269,7 +269,7 @@
                            class="btn btn-sm btn-outline-primary">
                             Ver parcelas
                         </a>
-                        <a th:if="${podeEditarPagamento}" th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}" class="btn btn-sm btn-outline-secondary">
+                        <a th:if="${podeEditarPagamento}" th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}" class="btn btn-sm btn-outline-secondary">
                             <i class="bi bi-pencil"></i> Editar pagamento
                         </a>
                     </td>

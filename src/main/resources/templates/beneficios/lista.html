@@ -149,7 +149,7 @@
                            sec:authorize="hasAuthority('AGENDA_EDITAR')"
                            class="badge text-decoration-none"
                            th:classappend="${b.recebeu} ? 'selo-sucesso' : 'selo-andamento'"
-                           th:href="@{/agenda-pagamentos/{id}/editar(id=${b.primeiraParcela.pagamentoId})}"
+                           th:href="@{/agenda-pagamentos/{id}/editar(id=${b.primeiraParcela.pagamentoId}, voltar=${urlAtual})}"
                            th:title="${b.recebeu} ? 'Abrir a parcela recebida' : 'Abrir a parcela na agenda'">
                             <span th:text="${b.recebeu} ? 'Recebeu' : 'Na agenda'">Recebeu</span>
                             <span th:text="${#temporals.format(b.primeiraParcela.data, 'dd/MM/yyyy')}">10/11/2026</span>

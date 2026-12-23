@@ -119,7 +119,7 @@
                            th:href="@{/honorarios/{id}(id=${v.continuacao} ? ${v.origemId} : ${p.id})}"
                            class="btn btn-sm btn-outline-secondary"
                            sec:authorize="hasAuthority('HONORARIOS_VISUALIZAR')">Honorário</a>
-                        <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}" class="btn btn-sm btn-outline-primary"
+                        <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}" class="btn btn-sm btn-outline-primary"
                            sec:authorize="hasAuthority('AGENDA_EDITAR')">Editar</a>
                     </td>
                 </tr>

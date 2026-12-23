@@ -91,7 +91,7 @@
                     </td>
                 </tr>
                 <tr th:each="p : ${pagamentos}" th:class="${podeEditarPagamento} ? 'linha-clicavel'"
-                    th:attr="data-link=${podeEditarPagamento} ? @{/agenda-pagamentos/{id}/editar(id=${p.id})} : null">
+                    th:attr="data-link=${podeEditarPagamento} ? @{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})} : null">
                     <td class="text-nowrap" th:text="${#temporals.format(p.dataRecebimento, 'dd/MM/yyyy')}">16/10/2026</td>
                     <td th:text="${p.tipoServico.nome}">Salário-maternidade</td>
                     <td th:text="${p.nomesResponsaveis}">Ana</td>
@@ -117,7 +117,7 @@
                         th:text="${p.totalRepasse != null} ? ${#numbers.formatCurrency(p.totalRepasse)} : '—'">—</td>
                     <td><span class="badge" th:classappend="${p.status.classeBadge}" th:text="${p.status.rotulo}">Agendado</span></td>
                     <td class="text-end" th:if="${podeEditarPagamento}">
-                        <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}" class="btn btn-sm btn-outline-primary">
+                        <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}" class="btn btn-sm btn-outline-primary">
                             <i class="bi bi-pencil"></i> Editar
                         </a>
                     </td>

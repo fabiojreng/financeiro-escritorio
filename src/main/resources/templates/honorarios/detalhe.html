@@ -28,7 +28,7 @@
                 <i class="bi bi-handshake"></i>
                 <span th:text="${v.temNegociacao} ? 'Renegociar' : 'Negociar'">Negociar</span>
             </a>
-            <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}" class="btn btn-outline-primary"
+            <a th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}" class="btn btn-outline-primary"
                sec:authorize="hasAuthority('AGENDA_EDITAR')">
                 <i class="bi bi-pencil"></i> Editar pagamento
             </a>
@@ -100,7 +100,7 @@
                     <span class="small text-body-secondary">pago ao escritório</span>
                     <span th:text="${#numbers.formatCurrency(a.valorPago)}">R$ 450,00</span>
                     <a class="btn btn-sm btn-outline-secondary" th:unless="${a.raiz}"
-                       th:href="@{/agenda-pagamentos/{id}/editar(id=${a.pagamento.id})}"
+                       th:href="@{/agenda-pagamentos/{id}/editar(id=${a.pagamento.id}, voltar=${urlAtual})}"
                        sec:authorize="hasAuthority('AGENDA_EDITAR')">Ver pagamento</a>
                 </div>
             </li>

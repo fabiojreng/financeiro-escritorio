@@ -109,7 +109,7 @@
                     </td>
                     <td class="text-end">
                         <a class="btn btn-sm btn-outline-primary" sec:authorize="hasAuthority('AGENDA_EDITAR')"
-                           th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id})}">
+                           th:href="@{/agenda-pagamentos/{id}/editar(id=${p.id}, voltar=${urlAtual})}">
                             <i class="bi bi-pencil"></i> Abrir
                         </a>
                     </td>
